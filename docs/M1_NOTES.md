@@ -5,3 +5,7 @@
 - **Teamwork Graph owner ids** come back as ARIs of the form `ari:cloud:identity::user/<accountId>`. Strip the prefix to get the account id before storing in `checks.owner_ids` or using in a mention.
 - **LLM tool-call `arguments`:** the SDK types them as an object, the brief says JSON string. `src/atlassian/llm.ts` accepts both.
 - **`followUpPrompt`** is dropped from the agent (decision log, 18 Dec): it makes `forge lint` fail with "Agent not allowed".
+
+## For M6
+
+- **Duplicate tool in Rovo Studio:** "Check claims in text" appears twice under Create agent → Tools (spike 5, 18 Dec). Investigate in M6. Possible causes to check: the action being listed both as an `action` and through `rovo:mcp`, or a stale earlier deployment.
