@@ -200,3 +200,17 @@ export async function getPageTitles(ids: string[]): Promise<Map<string, PageTitl
   }
   return out;
 }
+
+export interface PageMeta {
+  id: string;
+  title: string;
+  version: number;
+  url: string | null;
+}
+/** Title, version and link of a page as the user (a 404 or 403 means they can't see it: null). */
+export async function getPageMeta(pageId: string): Promise<PageMeta | null> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { headers: ACCEPT });
+  if (!res.ok) return null;
+  const b = (await res.json()) as { id: string; title: string; version?: { number?: number }; _links?: { base?: string; webui?: string } };
+  return { id: String(b.id), title: b.title, version: b.version?.number ?? 1, url: pageUrl(b) };
+}

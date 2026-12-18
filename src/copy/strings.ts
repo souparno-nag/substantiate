@@ -311,6 +311,7 @@ export const panelCopy = {
   askPrompt: (claim: string | number, verdict: string | number, reason: string | number) =>
     `The claim "${claim}" was checked and the result is "${verdict}": ${reason} What evidence would support it, and what could we say instead?`,
   // action results and errors
+  versionMessage: 'Substantiate: applied suggested wording',
   applied: 'Wording applied to the page.',
   applyChanged: 'This page changed; check again first.',
   applyCannot: "This claim can't be changed automatically here. Edit the page by hand.",
@@ -324,6 +325,10 @@ export const panelCopy = {
   legalFailed: "The legal work item couldn't be created. Check that you can create work items in the legal project.",
   actionFailed: 'That did not work. Try again.',
   notFound: 'This claim is no longer on file. Check the page again.',
+  cantReadPage: "This page couldn't be read. You may not have permission to view it.",
+  pageTooLarge: 'This page is too large to check. Try a shorter page.',
+  pickSomething: 'Pick at least one item, or choose None.',
+  noteTooLong: 'The note is too long. Use 1,000 characters or fewer.',
   askUnavailable: "Rovo isn't available on this site.",
   // change evidence
   changeTitle: (claim: string | number) => `Change evidence: ${claim}`,

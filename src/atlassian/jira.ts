@@ -341,3 +341,13 @@ export async function createLegalIssue(projectKey: string, summary: string, desc
   }
   return { id: String(created.id), key: created.key, url: created.self ? `${new URL(created.self).origin}/browse/${created.key}` : null };
 }
+
+/** Ids of the versions the signed-in user can see. */
+export async function visibleVersionIds(ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const id of ids) {
+    const res = await api.asUser().requestJira(route`/rest/api/3/version/${id}`, { headers: { Accept: 'application/json' } });
+    if (res.ok) out.add(id);
+  }
+  return out;
+}
