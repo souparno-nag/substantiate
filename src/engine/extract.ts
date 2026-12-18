@@ -214,7 +214,10 @@ export function extractClaims(flat: FlatDoc, opts: ExtractOptions): Claim[] {
     else if (raw.type === 'social_proof') subject = facts.unitWord ?? null;
     else if (raw.type !== 'environmental') {
       const given = raw.subject?.trim();
-      if (given && lowerText.includes(given.toLowerCase())) subject = given;
+      // A performance claim is about what its own sentence names ("Exports run 2x faster"); a subject the
+      // model took from elsewhere on the page ("Smart Export") would not match the benchmark (M2, brief 24).
+      const inScope = raw.type === 'performance' ? sentence.toLowerCase() : lowerText;
+      if (given && inScope.includes(given.toLowerCase())) subject = given;
       else subject = det?.claim.subject ?? subjectBefore(sentence, loc.start - sent.start, known);
     }
     fromLlm.push({

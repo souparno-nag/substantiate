@@ -137,3 +137,19 @@ describe('basic mode', () => {
     expect(out[1].claimText).toBe('We are carbon neutral.');
   });
 });
+
+describe('performance subject comes from the claim, not from a nearby feature (M2)', () => {
+  const f = flatOf('Smart Export is available now on all plans.', 'Exports run 2× faster than before.');
+  const subjectOf = (llmSubject: string) =>
+    extractClaims(f, {
+      mode: 'ai', today: T, knownSubjects: ['Smart Export'],
+      llm: [raw({ claim_text: 'Exports run 2× faster than before.', type: 'performance', subject: llmSubject })],
+    }).find((c) => c.type === 'performance')!.subject;
+  it('ignores an LLM subject that is on the page but not in the claim sentence', () => {
+    expect(subjectOf('Smart Export')).toBe(extractClaims(f, { mode: 'basic', today: T, knownSubjects: ['Smart Export'] }).find((c) => c.type === 'performance')!.subject);
+    expect(subjectOf('Smart Export')).not.toBe('Smart Export');
+  });
+  it('keeps an LLM subject that appears in the claim sentence', () => {
+    expect(subjectOf('Exports')).toBe('Exports');
+  });
+});
