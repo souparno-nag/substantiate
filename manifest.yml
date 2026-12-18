@@ -1,21 +1,248 @@
 modules:
-  confluence:globalPage:
-    - key: substantiate-hello-world-global-page
-      resource: main
+  confluence:contentBylineItem:
+    - key: claims-byline
+      title: Check claims
+      tooltip: Check this page's claims against your evidence (not legal advice)
+      icon: resource:icons;substantiate.svg
+      resource: byline-ui
       render: native
       resolver:
-        function: resolver
-      title: substantiate
-      route: hello-world
+        function: ui-resolver
+      dynamicProperties:
+        function: byline-props
+      viewportSize: large
+  confluence:globalPage:
+    - key: claims-ledger
+      title: Substantiate
+      route: claims-ledger
+      icon: resource:icons;substantiate.svg
+      resource: ledger-ui
+      render: native
+      resolver:
+        function: ui-resolver
+  # M0 BLOCKER: `forge lint` rejects rovo:agent with server-side rule "Agent not allowed" (MANIFEST_INVALID_RULE).
+  # Restore this block once the app/account is allowed to deploy agents.
+  # rovo:agent:
+  #   - key: claims-counsel
+  #     name: Claims Counsel
+  #     description: Checks marketing claims against your Jira and Confluence evidence. Not legal advice.
+  #     icon: resource:icons;claims-counsel.svg
+  #     prompt: resource:agent;prompt.txt
+  #     conversationStarters:
+  #       - Check the claims on this page
+  #       - Can we say "available now" for Smart Export?
+  #       - Which approved claims can I use in the launch post?
+  #       - Which claims changed after the last release slip?
+  #     followUpPrompt: Suggest one next step, such as applying suggested wording, adding evidence or sending a claim to legal.
+  #     actions:
+  #       - check-text-claims
+  #       - get-page-claims
+  #       - find-evidence
+  #       - list-approved-claims
+  #       - claims-at-risk
+  #       - send-claim-to-legal
+  #     skills:
+  #       - substantiation-rules
+  rovo:skill:
+    - key: substantiation-rules
+      source:
+        dir: skills/substantiation-rules
+      dependencies:
+        tools:
+          - check-text-claims
+          - get-page-claims
+          - find-evidence
+          - list-approved-claims
+          - claims-at-risk
+  rovo:mcp:
+    - key: substantiate-mcp
+      name: Substantiate
+      tools:
+        - check-text-claims
+        - get-page-claims
+        - find-evidence
+        - list-approved-claims
+        - claims-at-risk
+  action:
+    - key: check-text-claims
+      name: Check claims in text
+      function: act-check-text
+      actionVerb: GET
+      description: Checks factual marketing claims in text (availability, release timing, performance, security standards, customer numbers, environmental) against Jira, Confluence and the evidence register. Returns a verdict per claim with evidence.
+      inputs:
+        text:
+          title: Text
+          type: string
+          required: true
+          description: The marketing copy to check, up to 3,000 characters.
+        regions:
+          title: Regions
+          type: string
+          required: false
+          description: Comma-separated markets the copy is for, for example "EU,US". Defaults to the site setting.
+    - key: get-page-claims
+      name: Get page claims
+      function: act-get-page-claims
+      actionVerb: GET
+      description: "Returns the latest claim check for a Confluence page: each claim, its verdict, evidence and suggested wording. Uses the current page if no page id is given."
+      inputs:
+        pageId:
+          title: Page id
+          type: string
+          required: false
+          description: Confluence page id. Leave empty to use the page the user is viewing.
+    - key: find-evidence
+      name: Find evidence
+      function: act-find-evidence
+      actionVerb: GET
+      description: "Finds evidence that could support a claim: register entries (certificates, counts, benchmarks) and Jira epics, work items and versions matching a subject."
+      inputs:
+        query:
+          title: Subject
+          type: string
+          required: true
+          description: A feature, product, standard or metric, for example "Smart Export" or "SOC 2".
+    - key: list-approved-claims
+      name: List approved claims
+      function: act-list-approved
+      actionVerb: GET
+      description: Lists claims legal has approved, with whether their evidence still supports them.
+      inputs:
+        topic:
+          title: Topic
+          type: string
+          required: false
+          description: Optional subject to filter by, for example "security".
+    - key: claims-at-risk
+      name: Claims at risk
+      function: act-claims-at-risk
+      actionVerb: GET
+      description: Lists claims on Confluence pages that are not supported or need attention, most recently changed first.
+      inputs:
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Maximum number of claims to return (default 20).
+    - key: send-claim-to-legal
+      name: Send claim to legal
+      function: act-send-to-legal
+      actionVerb: CREATE
+      description: Creates a legal review work item in Jira for one checked claim, with its evidence attached.
+      inputs:
+        claimId:
+          title: Claim id
+          type: string
+          required: true
+          description: The id of a claim returned by get-page-claims or claims-at-risk.
+        note:
+          title: Note
+          type: string
+          required: false
+          description: Optional note for the reviewer.
+  llm:
+    - key: substantiate-llm
+      model:
+        - claude
+  sql:
+    - key: main
+      engine: mysql
+  trigger:
+    - key: on-issue-updated
+      function: fn-on-issue-updated
+      events:
+        - avi:jira:updated:issue
+    - key: on-page-updated
+      function: fn-on-page-updated
+      events:
+        - avi:confluence:updated:page
+    - key: on-lifecycle
+      function: fn-on-lifecycle
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+  scheduledTrigger:
+    - key: hourly
+      function: fn-hourly
+      interval: hour
+  consumer:
+    - key: check-page-consumer
+      queue: check-page
+      function: check-worker
+    - key: reverify-consumer
+      queue: reverify
+      function: reverify-worker
+    - key: migrate-consumer
+      queue: migrate
+      function: migrate-worker
   function:
-    - key: resolver
-      handler: index.handler
+    - key: ui-resolver
+      handler: index.uiResolver
+    - key: byline-props
+      handler: index.bylineProps
+    - key: act-check-text
+      handler: index.actCheckText
+    - key: act-get-page-claims
+      handler: index.actGetPageClaims
+    - key: act-find-evidence
+      handler: index.actFindEvidence
+    - key: act-list-approved
+      handler: index.actListApproved
+    - key: act-claims-at-risk
+      handler: index.actClaimsAtRisk
+    - key: act-send-to-legal
+      handler: index.actSendToLegal
+    - key: fn-on-issue-updated
+      handler: index.onIssueUpdated
+    - key: fn-on-page-updated
+      handler: index.onPageUpdated
+    - key: fn-on-lifecycle
+      handler: index.onLifecycle
+    - key: fn-hourly
+      handler: index.hourly
+    - key: check-worker
+      handler: index.checkWorker
+      timeoutSeconds: 300
+    - key: reverify-worker
+      handler: index.reverifyWorker
+      timeoutSeconds: 300
+    - key: migrate-worker
+      handler: index.migrateWorker
+      timeoutSeconds: 300
 resources:
-  - key: main
-    path: src/frontend/index.jsx
+  - key: byline-ui
+    path: src/frontend/byline.tsx
+  - key: ledger-ui
+    path: src/frontend/ledger.tsx
+  - key: icons
+    path: assets/icons
+  - key: agent
+    path: agent
 app:
+  id: ari:cloud:ecosystem::app/ca69aca9-9c48-4a7f-9a0f-8de1c1b2e14c
   runtime:
     name: nodejs26.x
     memoryMB: 256
     architecture: arm64
-  id: ari:cloud:ecosystem::app/ca69aca9-9c48-4a7f-9a0f-8de1c1b2e14c
+  rovo:
+    tag: subst
+    description: Checks marketing claims against Jira and Confluence evidence
+    keywords:
+      - claims
+      - marketing
+      - compliance
+permissions:
+  scopes:
+    - read:page:confluence
+    - write:page:confluence
+    - read:comment:confluence
+    - write:comment:confluence
+    - read:space:confluence
+    - read:confluence-content.summary
+    - read:jira-work
+    - write:jira-work
+    - manage:jira-project        # sample loader creates versions; say so in JUDGES.md
+    - read:jira-user
+    - read:chat:rovo             # customers' own Rovo agents can use our actions
+    - read:graph:page:confluence
+    - read:graph:user:atlassian
