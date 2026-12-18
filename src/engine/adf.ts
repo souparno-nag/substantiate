@@ -3,7 +3,7 @@ import type { Anchor, Block, FlatDoc, Span } from './types';
 
 // 10.1 ADF flattening and anchors.
 
-interface AdfNode {
+export interface AdfNode {
   type?: string;
   text?: string;
   attrs?: Record<string, unknown>;
@@ -44,26 +44,33 @@ function placeholder(n: AdfNode): string | null {
 }
 
 export function flattenAdf(adf: unknown): FlatDoc {
+  return flattenWithNodes(adf).flat;
+}
+
+/** As flattenAdf, plus the ADF text node behind each span (same index as flat.spans; null for breaks and placeholders). */
+export function flattenWithNodes(adf: unknown): { flat: FlatDoc; nodes: Array<AdfNode | null> } {
   const blocks: Block[] = [];
   const spans: Span[] = [];
+  const nodes: Array<AdfNode | null> = [];
   let text = '';
 
-  const walkInline = (nodes: AdfNode[] | undefined, blockIdx: number, local: { buf: string }, localSpans: Array<Omit<Span, 'start' | 'end' | 'block'> & { s: number; e: number }>, anchorOk: boolean): void => {
+  type LocalSpan = { s: number; e: number; anchorable: boolean; node: AdfNode | null };
+  const walkInline = (nodes: AdfNode[] | undefined, blockIdx: number, local: { buf: string }, localSpans: LocalSpan[], anchorOk: boolean): void => {
     for (const n of nodes ?? []) {
       if (n.type === 'text') {
         const t = n.text ?? '';
         if (t) {
-          localSpans.push({ s: local.buf.length, e: local.buf.length + t.length, anchorable: anchorOk });
+          localSpans.push({ s: local.buf.length, e: local.buf.length + t.length, anchorable: anchorOk, node: n });
           local.buf += t;
         }
       } else if (n.type === 'hardBreak') {
-        localSpans.push({ s: local.buf.length, e: local.buf.length + 1, anchorable: false });
+        localSpans.push({ s: local.buf.length, e: local.buf.length + 1, anchorable: false, node: null });
         local.buf += '\n';
       } else {
         const p = placeholder(n);
         if (p !== null) {
           if (p) {
-            localSpans.push({ s: local.buf.length, e: local.buf.length + p.length, anchorable: false });
+            localSpans.push({ s: local.buf.length, e: local.buf.length + p.length, anchorable: false, node: null });
             local.buf += p;
           }
         } else if (n.content) {
@@ -75,7 +82,7 @@ export function flattenAdf(adf: unknown): FlatDoc {
 
   const emitBlock = (n: AdfNode, inExpand: boolean): void => {
     const local = { buf: '' };
-    const ls: Array<{ s: number; e: number; anchorable: boolean }> = [];
+    const ls: LocalSpan[] = [];
     walkInline(n.content, blocks.length, local, ls, !inExpand);
     if (!local.buf.trim()) return;
     if (text) text += '\n\n';
@@ -83,7 +90,10 @@ export function flattenAdf(adf: unknown): FlatDoc {
     text += local.buf;
     const idx = blocks.length;
     blocks.push({ start, end: text.length, kind: n.type ?? 'paragraph', inExpand });
-    for (const s of ls) spans.push({ start: start + s.s, end: start + s.e, anchorable: s.anchorable, block: idx });
+    for (const s of ls) {
+      spans.push({ start: start + s.s, end: start + s.e, anchorable: s.anchorable, block: idx });
+      nodes.push(s.node);
+    }
   };
 
   const walk = (n: AdfNode, inExpand: boolean): void => {
@@ -103,7 +113,7 @@ export function flattenAdf(adf: unknown): FlatDoc {
   };
 
   walk(adf as AdfNode, false);
-  return { text, blocks, spans };
+  return { flat: { text, blocks, spans }, nodes };
 }
 
 // ---------- anchors ----------
