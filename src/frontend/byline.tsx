@@ -1,10 +1,9 @@
 import React from 'react';
-import ForgeReconciler, { Text } from '@forge/react';
-
-const App = () => <Text>Check claims arrives in M2.</Text>;
+import ForgeReconciler from '@forge/react';
+import { Panel } from './components/Panel';
 
 ForgeReconciler.render(
   <React.StrictMode>
-    <App />
+    <Panel />
   </React.StrictMode>,
 );
