@@ -1,4 +1,5 @@
 import api, { route } from '@forge/api';
+import type { JiraItem, JiraVersion } from '../engine/types';
 
 // Jira REST through asUser (brief 7.4: UI resolvers act as the user; the sample loader creates
 // versions and work items with the clicking admin's permissions).
@@ -155,4 +156,188 @@ export async function removeVersion(versionId: string): Promise<'deleted' | 'mis
   if (res.status === 404) return 'missing';
   if (!res.ok) throw new JiraError(res.status, (await res.text()).slice(0, 200));
   return 'deleted';
+}
+
+// ---------------------------------------------------------------------------
+// Claims panel (M2). Evidence reads run asApp so a stored verdict never depends on who clicked
+// (brief 7.4, 24); the picker, visibility checks and the legal work item run asUser.
+// ---------------------------------------------------------------------------
+type Client = 'app' | 'user';
+const client = (as: Client) => (as === 'app' ? api.asApp() : api.asUser());
+
+const ISSUE_FIELDS = ['summary', 'status', 'resolutiondate', 'fixVersions', 'issuetype', 'project'];
+interface RawIssue {
+  id: string;
+  key: string;
+  self?: string;
+  fields: {
+    summary?: string;
+    status?: { name?: string; statusCategory?: { key?: string } };
+    resolutiondate?: string | null;
+    fixVersions?: Array<{ id: string }>;
+    issuetype?: { name?: string };
+    project?: { key?: string };
+  };
+}
+const EXCLUDE_LEGAL = '(labels is EMPTY OR labels != "substantiate-review")';
+const jqlText = (s: string) => s.replace(/["\\]/g, ' ').replace(/\s+/g, ' ').trim();
+const projectClause = (keys: string[]) => (keys.length ? `project in (${keys.map((k) => `"${k.replace(/"/g, '')}"`).join(', ')}) AND ` : '');
+
+function toItem(i: RawIssue): JiraItem {
+  const origin = i.self ? new URL(i.self).origin : null;
+  const cat = i.fields.status?.statusCategory?.key;
+  return {
+    id: String(i.id),
+    key: i.key,
+    summary: i.fields.summary ?? '',
+    issueType: i.fields.issuetype?.name ?? '',
+    projectKey: i.fields.project?.key ?? i.key.split('-')[0],
+    statusName: i.fields.status?.name ?? '',
+    statusCategory: cat === 'done' ? 'done' : cat === 'new' ? 'new' : 'indeterminate',
+    resolutionDate: i.fields.resolutiondate ? i.fields.resolutiondate.slice(0, 10) : null,
+    fixVersionIds: (i.fields.fixVersions ?? []).map((v) => String(v.id)),
+    url: origin ? `${origin}/browse/${i.key}` : undefined,
+  };
+}
+
+async function searchJql(as: Client, jql: string, max: number): Promise<RawIssue[]> {
+  const r = await call<{ issues?: RawIssue[] }>(
+    await client(as).requestJira(route`/rest/api/3/search/jql`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ jql, fields: ISSUE_FIELDS, maxResults: max }) }),
+  );
+  return r.issues ?? [];
+}
+
+/** §10.3 step 3: work items whose summary matches the subject (max 5, newest first). Legal review items are never evidence. */
+export async function searchCandidates(subject: string, projects: string[]): Promise<JiraItem[]> {
+  const s = jqlText(subject);
+  if (!s) return [];
+  const jql = `${projectClause(projects)}summary ~ "\\"${s}\\"" AND ${EXCLUDE_LEGAL} ORDER BY updated DESC`;
+  return (await searchJql('app', jql, 5)).map(toItem);
+}
+
+/** Up to 30 epic summaries to tell the model which subjects exist (§10.2). */
+export async function listEpicSubjects(projects: string[]): Promise<string[]> {
+  const rows = await searchJql('app', `${projectClause(projects)}issuetype = Epic ORDER BY updated DESC`, 30);
+  return rows.map((r) => r.fields.summary ?? '').filter(Boolean);
+}
+
+async function bulkFetch(as: Client, ids: string[], fields: string[]): Promise<RawIssue[]> {
+  const out: RawIssue[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const r = await call<{ issues?: RawIssue[] }>(
+      await client(as).requestJira(route`/rest/api/3/issue/bulkfetch`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ issueIdsOrKeys: ids.slice(i, i + 100), fields }) }),
+    );
+    out.push(...(r.issues ?? []));
+  }
+  return out;
+}
+export async function getItems(ids: string[]): Promise<JiraItem[]> {
+  return ids.length ? (await bulkFetch('app', ids, ISSUE_FIELDS)).map(toItem) : [];
+}
+/** Ids of the issues the signed-in user can see (a missing id is simply not returned). */
+export async function visibleIssueIds(ids: string[]): Promise<Set<string>> {
+  return new Set(ids.length ? (await bulkFetch('user', ids, ['summary'])).map((i) => String(i.id)) : []);
+}
+export async function visibleProjectKeys(keys: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const k of keys) {
+    const res = await api.asUser().requestJira(route`/rest/api/3/project/${k}`, { headers: { Accept: 'application/json' } });
+    if (res.ok) out.add(k);
+  }
+  return out;
+}
+
+/** All versions of the given projects (asApp). A project that can't be read is skipped. */
+export async function getProjectVersions(keys: string[]): Promise<JiraVersion[]> {
+  const out: JiraVersion[] = [];
+  for (const k of keys) {
+    const res = await api.asApp().requestJira(route`/rest/api/3/project/${k}/versions`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) continue;
+    const list = (await res.json()) as Array<{ id: string; name: string; released?: boolean; releaseDate?: string }>;
+    for (const v of list) out.push({ id: String(v.id), name: v.name, projectKey: k, released: !!v.released, releaseDate: v.releaseDate ?? null });
+  }
+  return out;
+}
+/** Versions by id, for evidence bound directly to a version in Change evidence. */
+export async function getVersionsByIds(ids: string[]): Promise<JiraVersion[]> {
+  const out: JiraVersion[] = [];
+  const keyById = new Map<string, string>();
+  for (const id of ids) {
+    const res = await api.asApp().requestJira(route`/rest/api/3/version/${id}`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) continue;
+    const v = (await res.json()) as { id: string; name: string; released?: boolean; releaseDate?: string; projectId?: number };
+    let key = keyById.get(String(v.projectId));
+    if (!key && v.projectId !== undefined) {
+      const p = await api.asApp().requestJira(route`/rest/api/3/project/${String(v.projectId)}`, { headers: { Accept: 'application/json' } });
+      if (p.ok) key = ((await p.json()) as { key: string }).key;
+      if (key) keyById.set(String(v.projectId), key);
+    }
+    out.push({ id: String(v.id), name: v.name, projectKey: key ?? '', released: !!v.released, releaseDate: v.releaseDate ?? null });
+  }
+  return out;
+}
+
+// ---- Change evidence picker (asUser) ----
+export interface PickerHit {
+  kind: 'issue' | 'version';
+  id: string;
+  label: string;
+  hint: string;
+  projectKey: string;
+}
+export async function searchPicker(queryText: string, projects: string[]): Promise<PickerHit[]> {
+  const q = jqlText(queryText);
+  if (!q) return [];
+  const hits: PickerHit[] = [];
+  const issues = await searchJql('user', `${projectClause(projects)}summary ~ "${q}*" AND ${EXCLUDE_LEGAL} ORDER BY updated DESC`, 15);
+  for (const i of issues) hits.push({ kind: 'issue', id: String(i.id), label: `${i.key} ${i.fields.summary ?? ''}`, hint: i.fields.issuetype?.name ?? '', projectKey: i.fields.project?.key ?? '' });
+  const keys = projects.length ? projects : (await listAllProjects()).slice(0, 10).map((p) => p.key);
+  for (const k of keys.slice(0, 10)) {
+    const res = await api.asUser().requestJira(route`/rest/api/3/project/${k}/version?query=${q}&maxResults=10`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) continue;
+    const page = (await res.json()) as { values?: Array<{ id: string; name: string; released?: boolean; releaseDate?: string }> };
+    for (const v of page.values ?? []) hits.push({ kind: 'version', id: String(v.id), label: v.name, hint: `${k}${v.releaseDate ? ` · ${v.releaseDate}` : ''}${v.released ? ' · released' : ''}`, projectKey: k });
+  }
+  return hits;
+}
+
+export interface ProjectChoice {
+  key: string;
+  name: string;
+}
+/** Every project the user can browse (for the legal project and evidence projects settings). */
+export async function listAllProjects(): Promise<ProjectChoice[]> {
+  const r = await call<{ values: Array<{ key: string; name: string }> }>(
+    await api.asUser().requestJira(route`/rest/api/3/project/search?maxResults=100&orderBy=name`, { headers: { Accept: 'application/json' } }),
+  );
+  return r.values.map((p) => ({ key: p.key, name: p.name }));
+}
+
+// ---- Send to legal (asUser) ----
+export interface LegalIssue {
+  id: string;
+  key: string;
+  url: string | null;
+}
+export async function createLegalIssue(projectKey: string, summary: string, description: unknown, label: string): Promise<LegalIssue> {
+  const p = await call<{ issueTypes: Array<{ id: string; name: string; subtask: boolean; hierarchyLevel?: number }> }>(
+    await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}`, { headers: { Accept: 'application/json' } }),
+  );
+  const std = p.issueTypes.filter((t) => !t.subtask && t.name.toLowerCase() !== 'epic');
+  const type = std.find((t) => t.name.toLowerCase() === 'task') ?? std.find((t) => (t.hierarchyLevel ?? 0) === 0) ?? std[0];
+  if (!type) throw new JiraError(400, 'No usable issue type');
+  const base = { project: { key: projectKey }, issuetype: { id: type.id }, summary, description };
+  const post = (fields: Record<string, unknown>) => api.asUser().requestJira(route`/rest/api/3/issue`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ fields }) });
+  let res = await post({ ...base, labels: [label] });
+  let labelled = true;
+  if (res.status === 400) {
+    // labels isn't on this project's create screen: create without, then add by update.
+    res = await post(base);
+    labelled = false;
+  }
+  const created = await call<{ id: string; key: string; self?: string }>(res);
+  if (!labelled) {
+    await api.asUser().requestJira(route`/rest/api/3/issue/${created.key}`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ update: { labels: [{ add: label }] } }) });
+  }
+  return { id: String(created.id), key: created.key, url: created.self ? `${new URL(created.self).origin}/browse/${created.key}` : null };
 }

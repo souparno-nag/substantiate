@@ -89,3 +89,114 @@ export async function deletePage(pageId: string): Promise<'deleted' | 'missing'>
   if (!res.ok) throw new Error(`Confluence ${res.status}`);
   return 'deleted';
 }
+
+// ---- Claims panel (M2) ----
+const ACCEPT = { Accept: 'application/json' };
+const JSON_HEADERS = { 'Content-Type': 'application/json', Accept: 'application/json' };
+
+export interface PageData {
+  id: string;
+  title: string;
+  version: number;
+  ownerId: string | null;
+  adf: unknown;
+  url: string | null;
+}
+export class ConfluenceError extends Error {
+  constructor(public status: number) {
+    super(`Confluence ${status}`);
+  }
+}
+
+/** Reads the latest version of a page with its ADF body, as the user (so they must be able to see it; brief 7.3). */
+export async function getPage(pageId: string): Promise<PageData> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${pageId}?body-format=atlas_doc_format`, { headers: ACCEPT });
+  if (!res.ok) throw new ConfluenceError(res.status);
+  const b = (await res.json()) as {
+    id: string;
+    title: string;
+    ownerId?: string;
+    version?: { number: number };
+    body?: { atlas_doc_format?: { value?: string } };
+    _links?: { base?: string; webui?: string };
+  };
+  const raw = b.body?.atlas_doc_format?.value;
+  return {
+    id: String(b.id),
+    title: b.title,
+    version: b.version?.number ?? 1,
+    ownerId: b.ownerId ?? null,
+    adf: raw ? JSON.parse(raw) : { type: 'doc', version: 1, content: [] },
+    url: pageUrl(b),
+  };
+}
+
+/** Current version number of a page, read by the app (the byline title is the same for everyone). Null if it can't be read. */
+export async function getPageVersion(pageId: string, as: 'app' | 'user' = 'app'): Promise<number | null> {
+  const client = as === 'app' ? api.asApp() : api.asUser();
+  const res = await client.requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { headers: ACCEPT });
+  if (!res.ok) return null;
+  return ((await res.json()) as { version?: { number?: number } }).version?.number ?? null;
+}
+
+/** Saves new ADF as the user. status 409 means the page changed since it was read. */
+export async function updatePage(page: { id: string; title: string; version: number }, adf: unknown, message: string): Promise<{ ok: boolean; status: number; version: number | null }> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${page.id}`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({
+      id: page.id,
+      status: 'current',
+      title: page.title,
+      body: { representation: 'atlas_doc_format', value: JSON.stringify(adf) },
+      version: { number: page.version + 1, message },
+    }),
+  });
+  if (!res.ok) return { ok: false, status: res.status, version: null };
+  const b = (await res.json()) as { version?: { number?: number } };
+  return { ok: true, status: res.status, version: b.version?.number ?? page.version + 1 };
+}
+
+/** App-authored inline comment (asApp, brief 7.4). Returns the comment id, or 'failed' when Confluence can't anchor it (brief 10.1). */
+export async function createPinnedComment(pageId: string, anchor: { anchorText: string; matchIndex: number; matchCount: number }, storageBody: string): Promise<string> {
+  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/inline-comments`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({
+      pageId,
+      body: { representation: 'storage', value: storageBody },
+      inlineCommentProperties: { textSelection: anchor.anchorText, textSelectionMatchCount: anchor.matchCount, textSelectionMatchIndex: anchor.matchIndex },
+    }),
+  });
+  if (!res.ok) return 'failed';
+  try {
+    const id = (await res.json()) as { id?: string | number };
+    return id.id === undefined ? 'failed' : String(id.id);
+  } catch {
+    return 'failed';
+  }
+}
+
+/** Missing is fine. */
+export async function deletePinnedComment(commentId: string): Promise<void> {
+  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/inline-comments/${commentId}`, { method: 'DELETE' });
+  if (!res.ok && res.status !== 404) throw new ConfluenceError(res.status);
+}
+
+export interface PageTitle {
+  id: string;
+  title: string;
+  url: string | null;
+}
+/** Titles of the pages the user can see; pages they can't see are simply absent (the ledger's visibility filter). */
+export async function getPageTitles(ids: string[]): Promise<Map<string, PageTitle>> {
+  const out = new Map<string, PageTitle>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100).join(',');
+    const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages?id=${chunk}&limit=100`, { headers: ACCEPT });
+    if (!res.ok) continue;
+    const b = (await res.json()) as { results: Array<{ id: string; title: string; _links?: { webui?: string } }>; _links?: { base?: string } };
+    for (const p of b.results) out.set(String(p.id), { id: String(p.id), title: p.title, url: b._links?.base && p._links?.webui ? `${b._links.base}${p._links.webui}` : null });
+  }
+  return out;
+}

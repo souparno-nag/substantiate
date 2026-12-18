@@ -1,5 +1,6 @@
 import { chat } from '@forge/llm';
-import { REPORT_CLAIMS_TOOL, buildSystemPrompt } from '../engine/extract';
+import { REPORT_CLAIMS_TOOL, buildSystemPrompt, parseLlmArguments } from '../engine/extract';
+import type { RawLlmClaim } from '../engine/extract';
 
 export { REPORT_CLAIMS_TOOL };
 
@@ -27,4 +28,17 @@ export async function reportClaimsSpike(text: string, today: string, model = 'cl
   const args: unknown = call.function.arguments;
   const parsed = typeof args === 'string' ? JSON.parse(args) : args;
   return { parsed, usage: res.usage, model };
+}
+
+// ---- Claim extraction for checks (M2) ----
+export interface ExtractionResult {
+  claims: RawLlmClaim[];
+  tokensIn: number | null;
+  tokensOut: number | null;
+}
+
+/** One report_claims call (brief 10.2). Throws on any error; the caller falls back to basic mode. */
+export async function extractWithLlm(text: string, today: string, model: string): Promise<ExtractionResult> {
+  const r = await reportClaimsSpike(text, today, model);
+  return { claims: parseLlmArguments(r.parsed), tokensIn: r.usage?.input_tokens ?? null, tokensOut: r.usage?.output_tokens ?? null };
 }
