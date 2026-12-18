@@ -1,4 +1,5 @@
-import { sql, migrationRunner } from '@forge/sql';
+import { migrationRunner } from '@forge/sql';
+import { exec, query } from './sql';
 import { MIGRATIONS } from './migrations';
 
 /** Runs all pending migrations. Idempotent (migrationRunner skips applied names). */
@@ -14,18 +15,14 @@ export async function listMigrations(): Promise<Array<{ name: string; migratedAt
 }
 
 export async function upsertSetting(k: string, v: string): Promise<void> {
-  await sql
-    .prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)')
-    .bindParams(k, v)
-    .execute();
+  await exec('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [k, v]);
 }
 
 export async function getSetting(k: string): Promise<string | null> {
-  const res = await sql.prepare('SELECT v FROM settings WHERE k = ?').bindParams(k).execute();
-  const rows = res.rows as Array<{ v: string }>;
+  const rows = await query<{ v: string }>('SELECT v FROM settings WHERE k = ?', [k]);
   return rows.length ? rows[0].v : null;
 }
 
 export async function deleteSetting(k: string): Promise<void> {
-  await sql.prepare('DELETE FROM settings WHERE k = ?').bindParams(k).execute();
+  await exec('DELETE FROM settings WHERE k = ?', [k]);
 }

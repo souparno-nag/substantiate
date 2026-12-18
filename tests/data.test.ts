@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { assertParameterised, placeholders } from '../src/data/guard';
+
+// Every data function is run against a recording stand-in for src/data/sql.ts that applies the same guard
+// (one statement, placeholders match parameters) and replays canned rows.
+const calls: Array<{ statement: string; params: unknown[] }> = [];
+let canned: unknown[] = [];
+vi.mock('../src/data/sql', () => ({
+  query: async (statement: string, params: unknown[] = []) => {
+    assertParameterised(statement, params);
+    calls.push({ statement, params });
+    return canned;
+  },
+  exec: async (statement: string, params: unknown[] = []) => {
+    assertParameterised(statement, params);
+    calls.push({ statement, params });
+    return 1;
+  },
+}));
+
+import * as checks from '../src/data/checks';
+import * as claims from '../src/data/claims';
+import * as bindings from '../src/data/bindings';
+import * as events from '../src/data/events';
+import * as library from '../src/data/library';
+import * as evidence from '../src/data/evidence';
+import * as settings from '../src/data/settings';
+import type { ClaimRecord } from '../src/shared/records';
+
+const claim: ClaimRecord = {
+  id: 'c', contentId: '1', contentVersion: 2, checkId: 'k', claimHash: 'h', sentence: 's', claimText: 't', anchorText: 'a', matchIndex: 0, matchCount: 1,
+  claimType: 'availability', subject: 'x', factsJson: '{}', verdict: 'supported', reason: 'r', evidenceJson: null, rewrite: null, libraryId: null,
+  inlineCommentId: null, state: 'open', legalIssueKey: null, checkedAt: '2026-12-20T10:00:00.000Z', verdictChangedAt: null,
+};
+const NOW = '2026-12-20T10:00:00.000Z';
+
+beforeEach(() => {
+  calls.length = 0;
+  canned = [];
+});
+
+describe('guard', () => {
+  it('rejects several statements and mismatched parameters', () => {
+    expect(() => assertParameterised('SELECT 1; SELECT 2', [])).toThrow();
+    expect(() => assertParameterised('SELECT * FROM t WHERE a = ?', [])).toThrow();
+    expect(() => assertParameterised('SELECT * FROM t WHERE a = ?', [1, 2])).toThrow();
+    expect(() => assertParameterised('SELECT * FROM t WHERE a = ?;', [1])).not.toThrow();
+  });
+  it('builds IN placeholders', () => expect(placeholders(3)).toBe('?, ?, ?'));
+});
+
+describe('data layer statements (parameter counts are checked by the guard)', () => {
+  it('checks', async () => {
+    await checks.insertCheck({ id: 'k', contentId: '1', contentKind: 'page', contentVersion: 3, flatJson: '{}', requestedBy: 'u', ownerIds: 'o', startedAt: NOW });
+    await checks.getCheck('k');
+    await checks.latestCheck('1');
+    await checks.latestDoneCheck('1');
+    await checks.markRunning('k');
+    await checks.finishCheck('k', { status: 'done', mode: 'ai', error: null, model: 'm', tokensIn: 1, tokensOut: 2, finishedAt: NOW });
+    await checks.setCheckVersion('k', 4);
+    canned = [{ n: '3' }];
+    expect(await checks.countAiChecksSince(NOW)).toBe(3);
+    expect(calls.find((c) => c.statement.startsWith('UPDATE checks SET status = ?, mode'))!.statement).toContain('flat_json = NULL');
+  });
+  it('claims', async () => {
+    await claims.listClaims('1');
+    await claims.getClaim('c');
+    await claims.getClaims(['a', 'b']);
+    expect(await claims.getClaims([])).toEqual([]);
+    await claims.insertClaim(claim);
+    await claims.refreshClaim(claim);
+    await claims.updateVerdict('c', { verdict: 'stale', reason: 'r', evidenceJson: null, rewrite: null, checkedAt: NOW, verdictChangedAt: NOW });
+    await claims.setState('c', 'dismissed');
+    await claims.setState('c', 'with_legal', 'LEG-1');
+    await claims.setInlineComment('c', 'failed');
+    await claims.setContentVersion('1', 5);
+    await claims.deleteClaims(['a', 'b', 'c']);
+    await claims.deleteClaims([]);
+    await claims.listAtRisk(50);
+    expect(calls.some((c) => c.statement.includes('SELECT * FROM claims WHERE id IN (?, ?)'))).toBe(true);
+  });
+  it('refreshing a claim never overwrites its state, legal key or pinned comment', async () => {
+    await claims.refreshClaim(claim);
+    const s = calls[0].statement;
+    for (const col of ['state =', 'legal_issue_key =', 'inline_comment_id =']) expect(s).not.toContain(col);
+  });
+  it('bindings, events, library, evidence, settings', async () => {
+    await bindings.listBindings('c');
+    await bindings.listBindingsFor(['a']);
+    await bindings.replaceBindings('c', [
+      { refKind: 'jira_issue', refId: '1', source: 'auto' },
+      { refKind: 'jira_issue', refId: '1', source: 'user' },
+    ]);
+    expect(calls.filter((c) => c.statement.startsWith('INSERT INTO bindings'))).toHaveLength(1);
+    await bindings.deleteBindingsFor(['c']);
+    await bindings.claimIdsByRef('jira_version', '9');
+    await events.insertEvent({ at: NOW, kind: 'check_done', claimId: null, contentId: '1', detail: { a: 1 }, actor: 'app' });
+    await events.listEvents(100);
+    canned = [{ detail_json: JSON.stringify({ checkId: 'k', claims: 1, mode: 'ai', basicReason: null, cap: null, truncatedAt: null }) }];
+    expect((await events.checkDoneDetail('1', 'k'))?.claims).toBe(1);
+    await library.listApproved();
+    await library.listLibrary();
+    await evidence.listEvidence();
+    await evidence.getEvidenceByIds(['a', 'b']);
+    await evidence.getEvidence('a');
+    await evidence.insertEvidence({ kind: 'metric', claimType: 'social_proof', title: 't' }, NOW);
+    await evidence.updateEvidence('a', { kind: 'metric', claimType: 'social_proof', title: 't' }, NOW);
+    await evidence.findEvidenceIdByTitle('t');
+    await evidence.deleteEvidenceById('a');
+    canned = [{ k: 'regions', v: 'US' }];
+    expect((await settings.loadSettings()).regions).toEqual(['US']);
+    expect(calls.length).toBeGreaterThan(15);
+  });
+});
+
+describe('only src/data/sql.ts talks to SQL', () => {
+  it('no other file calls sql.prepare', () => {
+    for (const f of readdirSync('src/data')) {
+      if (f === 'sql.ts') continue;
+      expect(readFileSync(`src/data/${f}`, 'utf8'), f).not.toMatch(/sql\.prepare/);
+    }
+  });
+  it('nothing outside src/data imports @forge/sql', () => {
+    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+    for (const f of walk('src').filter((x) => /\.tsx?$/.test(x) && !x.startsWith('src/data/'))) expect(readFileSync(f, 'utf8'), f).not.toContain('@forge/sql');
+  });
+});

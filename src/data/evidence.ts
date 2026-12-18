@@ -1,6 +1,8 @@
 import { randomUUID } from 'crypto';
-import { sql } from '@forge/sql';
-import type { ClaimType, EvidenceKind } from '../engine/types';
+import type { ClaimType, EvidenceKind, RegisterEntry } from '../engine/types';
+import { evidenceFromRow } from './mappers';
+import { placeholders } from './guard';
+import { exec, query } from './sql';
 
 // Evidence register (brief section 8, table `evidence`). Parameterised, one statement per call.
 
@@ -26,29 +28,26 @@ const stamp = (iso: string) => iso.replace('T', ' ').slice(0, 19);
 
 export async function insertEvidence(e: NewEvidence, nowIso: string): Promise<string> {
   const id = randomUUID();
-  await sql
-    .prepare(
-      `INSERT INTO evidence (id, kind, claim_type, title, subject, standard, value_num, value_unit, value_text, version_tested, as_of, valid_until, flags, source_url, confluence_page_id, owner_account_id, created_at, updated_at)
+  await exec(
+    `INSERT INTO evidence (id, kind, claim_type, title, subject, standard, value_num, value_unit, value_text, version_tested, as_of, valid_until, flags, source_url, confluence_page_id, owner_account_id, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bindParams(
+    [
       id, e.kind, e.claimType, e.title, e.subject ?? null, e.standard ?? null, e.valueNum ?? null, e.valueUnit ?? null, e.valueText ?? null,
       e.versionTested ?? null, e.asOf ?? null, e.validUntil ?? null, (e.flags ?? []).join(',') || null, e.sourceUrl ?? null, e.confluencePageId ?? null,
       e.ownerAccountId ?? null, stamp(nowIso), stamp(nowIso),
-    )
-    .execute();
+    ],
+  );
   return id;
 }
 
 export async function findEvidenceIdByTitle(title: string): Promise<string | null> {
-  const res = await sql.prepare('SELECT id FROM evidence WHERE title = ? LIMIT 1').bindParams(title).execute();
-  const rows = res.rows as Array<{ id: string }>;
+  const rows = await query<{ id: string }>('SELECT id FROM evidence WHERE title = ? LIMIT 1', [title]);
   return rows.length ? rows[0].id : null;
 }
 
 export async function evidenceTableExists(): Promise<boolean> {
   try {
-    await sql.prepare('SELECT id FROM evidence LIMIT 1').execute();
+    await query('SELECT id FROM evidence LIMIT 1', []);
     return true;
   } catch {
     return false;
@@ -56,6 +55,30 @@ export async function evidenceTableExists(): Promise<boolean> {
 }
 
 export async function deleteEvidenceById(id: string): Promise<boolean> {
-  const res = await sql.prepare('DELETE FROM evidence WHERE id = ?').bindParams(id).execute();
-  return (res.rows as { affectedRows?: number }).affectedRows !== 0;
+  return (await exec('DELETE FROM evidence WHERE id = ?', [id])) !== 0;
+}
+
+export async function listEvidence(): Promise<RegisterEntry[]> {
+  return (await query<Record<string, unknown>>('SELECT * FROM evidence ORDER BY updated_at DESC LIMIT 500', [])).map(evidenceFromRow);
+}
+
+export async function getEvidenceByIds(ids: string[]): Promise<RegisterEntry[]> {
+  if (!ids.length) return [];
+  return (await query<Record<string, unknown>>(`SELECT * FROM evidence WHERE id IN (${placeholders(ids.length)})`, ids)).map(evidenceFromRow);
+}
+
+export async function getEvidence(id: string): Promise<RegisterEntry | null> {
+  return (await getEvidenceByIds([id]))[0] ?? null;
+}
+
+export async function updateEvidence(id: string, e: NewEvidence, nowIso: string): Promise<boolean> {
+  const n = await exec(
+    `UPDATE evidence SET kind = ?, claim_type = ?, title = ?, subject = ?, standard = ?, value_num = ?, value_unit = ?, value_text = ?, version_tested = ?,
+         as_of = ?, valid_until = ?, flags = ?, source_url = ?, confluence_page_id = ?, updated_at = ? WHERE id = ?`,
+    [
+      e.kind, e.claimType, e.title, e.subject ?? null, e.standard ?? null, e.valueNum ?? null, e.valueUnit ?? null, e.valueText ?? null, e.versionTested ?? null,
+      e.asOf ?? null, e.validUntil ?? null, (e.flags ?? []).join(',') || null, e.sourceUrl ?? null, e.confluencePageId ?? null, stamp(nowIso), id,
+    ],
+  );
+  return n !== 0;
 }
