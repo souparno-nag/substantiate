@@ -20,29 +20,26 @@ modules:
       render: native
       resolver:
         function: ui-resolver
-  # M0 BLOCKER: `forge lint` rejects rovo:agent with server-side rule "Agent not allowed" (MANIFEST_INVALID_RULE).
-  # Restore this block once the app/account is allowed to deploy agents.
-  # rovo:agent:
-  #   - key: claims-counsel
-  #     name: Claims Counsel
-  #     description: Checks marketing claims against your Jira and Confluence evidence. Not legal advice.
-  #     icon: resource:icons;claims-counsel.svg
-  #     prompt: resource:agent;prompt.txt
-  #     conversationStarters:
-  #       - Check the claims on this page
-  #       - Can we say "available now" for Smart Export?
-  #       - Which approved claims can I use in the launch post?
-  #       - Which claims changed after the last release slip?
-  #     followUpPrompt: Suggest one next step, such as applying suggested wording, adding evidence or sending a claim to legal.
-  #     actions:
-  #       - check-text-claims
-  #       - get-page-claims
-  #       - find-evidence
-  #       - list-approved-claims
-  #       - claims-at-risk
-  #       - send-claim-to-legal
-  #     skills:
-  #       - substantiation-rules
+  rovo:agent:
+    - key: claims-counsel
+      name: Claims Counsel
+      description: "Checks marketing claims against your Jira and Confluence evidence. Not legal advice."
+      prompt: resource:agent;prompt.txt
+      icon: resource:icons;claims-counsel.svg
+      conversationStarters:
+        - Check the claims on this page
+        - Can we say "available now" for Smart Export?
+        - Which approved claims can I use in the launch post?
+        - Which claims changed after the last release slip?
+      actions:
+        - check-text-claims
+        - get-page-claims
+        - find-evidence
+        - list-approved-claims
+        - claims-at-risk
+        - send-claim-to-legal
+      skills:
+        - substantiation-rules
   rovo:skill:
     - key: substantiation-rules
       source:

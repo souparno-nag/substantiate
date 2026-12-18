@@ -262,7 +262,6 @@ modules:
         - Can we say "available now" for Smart Export?
         - Which approved claims can I use in the launch post?
         - Which claims changed after the last release slip?
-      followUpPrompt: Suggest one next step, such as applying suggested wording, adding evidence or sending a claim to legal.
       actions:
         - check-text-claims
         - get-page-claims
@@ -1282,6 +1281,7 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 13 Dec | Footer comments with mentions for alerts | Native notifications without egress |
 | 13 Dec | Approval never overrides evidence | Approved claims go stale too |
 | 18 Dec | Schedule moved: start Fri 18, submit Tue 22 by 21:00 IST; cut N1–N5, TWG deployments/goals and the Jira legal panel up front | The original plan slipped; four days left |
+| 18 Dec | Drop followUpPrompt from rovo:agent | Its presence makes forge lint fail with "Agent not allowed"; prompt rule 6 already asks for one next step |
 
 ## 25. Sources
 
