@@ -229,3 +229,158 @@ export const sampleCopy = {
   },
   epics: { smart: 'Smart Export', audit: 'Audit Log' },
 } as const;
+
+// ---------------------------------------------------------------------------
+// Claims panel, byline and shared helpers (brief 11.2, 11.3, 11.4, 11.7).
+// Template functions take positional string/number arguments only.
+// ---------------------------------------------------------------------------
+export const timeCopy = {
+  justNow: 'just now',
+  minutesAgo: (n: string | number) => `${n} min ago`,
+  hoursAgo: (n: string | number) => `${n} h ago`,
+  daysAgo: (n: string | number) => `${n} days ago`,
+} as const;
+
+export const bylineCopy = {
+  neverTitle: 'Check claims',
+  neverTooltip: "Check this page's claims against your evidence (not legal advice)",
+  checkingTitle: 'Checking claims…',
+  allSupportedTitle: 'Claims: all supported',
+  lastChecked: (when: string | number) => `Last checked ${when}`,
+  attentionTitle: (n: string | number) => `Claims: ${n} need attention`,
+  notSupportedTitle: (n: string | number) => `Claims: ${n} not supported`,
+  noneFoundTitle: 'Claims: none found',
+  changedTitle: 'Claims: page changed, check again',
+} as const;
+
+export const panelCopy = {
+  modeLabel: { ai: 'AI check', basic: 'Basic check' },
+  headerLine: (when: string | number, mode: string, regions: string) => `Checked ${when} · ${mode} · ${regions} rules`,
+  reverify: 'Re-verify',
+  checkAgain: 'Check again',
+  checkClaims: 'Check claims',
+  firstRunTitle: 'Check this page against your evidence',
+  firstRunBody:
+    'Substantiate finds factual claims on this page (availability, release timing, performance, security standards, customer numbers, environmental) and checks each one against Jira, Confluence and your evidence register.',
+  progressQueued: 'Reading the page…',
+  progressFinding: 'Finding claims…',
+  progressChecking: 'Checking evidence…',
+  noClaims: "No checkable claims found. Opinions and vague praise aren't checked.",
+  capReached: (cap: string | number) => `The daily limit of ${cap} AI checks was reached, so this was a basic check.`,
+  llmUnavailable: 'AI extraction was unavailable, so this was a basic check.',
+  pageChanged: 'This page changed after the last check. Check again to see current results.',
+  failedTitle: "The check didn't finish",
+  failedBody: 'Nothing was changed on the page. Try again in a moment.',
+  tryAgain: 'Try again',
+  timedOut: 'The check is taking longer than expected. Try again in a moment.',
+  loadFailed: "The claims couldn't be loaded.",
+  footer: 'Automated check against evidence on file. Not legal advice.',
+  howVerdictsWork: 'How verdicts work',
+  hideHowVerdictsWork: 'Hide how verdicts work',
+  sourceLabel: { jira: 'Jira', confluence: 'Confluence', register: 'Register', graph: 'Graph', library: 'Library' },
+  asOf: (date: string | number) => `as of ${date}`,
+  hiddenEvidence: "Evidence in a project you can't view.",
+  hiddenReason: "Based on evidence in a project you can't view.",
+  suggestedWording: 'Suggested wording',
+  suggestion: 'Suggestion',
+  applyWording: 'Apply wording',
+  pinComment: 'Pin comment',
+  commentPinned: 'Comment pinned',
+  pinFailedTag: "Couldn't pin a comment here",
+  changeEvidence: 'Change evidence',
+  sendToLegal: 'Send to legal',
+  dismiss: 'Dismiss',
+  restore: 'Restore',
+  askCounsel: 'Ask Claims Counsel',
+  actionLabel: {
+    apply: (claim: string | number) => `Apply wording to '${claim}'`,
+    pin: (claim: string | number) => `Pin comment on '${claim}'`,
+    change: (claim: string | number) => `Change evidence for '${claim}'`,
+    legal: (claim: string | number) => `Send '${claim}' to legal`,
+    dismiss: (claim: string | number) => `Dismiss '${claim}'`,
+    restore: (claim: string | number) => `Restore '${claim}'`,
+    ask: (claim: string | number) => `Ask Claims Counsel about '${claim}'`,
+  },
+  withLegal: (key: string | number) => `With legal: ${key}`,
+  approvedBy: (who: string | number, date: string | number) => `Approved by ${who} on ${date}`,
+  legalRejected: 'Legal rejected this wording',
+  stateFixed: 'Wording applied',
+  stateDismissed: 'Dismissed',
+  resolvedHeading: (n: string | number) => `Resolved (${n})`,
+  askPrompt: (claim: string | number, verdict: string | number, reason: string | number) =>
+    `The claim "${claim}" was checked and the result is "${verdict}": ${reason} What evidence would support it, and what could we say instead?`,
+  // action results and errors
+  applied: 'Wording applied to the page.',
+  applyChanged: 'This page changed; check again first.',
+  applyCannot: "This claim can't be changed automatically here. Edit the page by hand.",
+  applyFailed: "The page couldn't be updated. You may not have permission to edit it.",
+  pinned: 'Comment pinned on the page.',
+  pinFailed: "Confluence couldn't anchor a comment on this text. The claim is still checked here.",
+  pinNoAnchor: 'This claim has no single stretch of text to attach a comment to.',
+  legalSent: (key: string | number) => `Sent to legal as ${key}.`,
+  legalNoProject: 'Choose a legal project in the ledger Settings tab first.',
+  legalAlready: (key: string | number) => `This claim is already with legal (${key}).`,
+  legalFailed: "The legal work item couldn't be created. Check that you can create work items in the legal project.",
+  actionFailed: 'That did not work. Try again.',
+  notFound: 'This claim is no longer on file. Check the page again.',
+  askUnavailable: "Rovo isn't available on this site.",
+  // change evidence
+  changeTitle: (claim: string | number) => `Change evidence: ${claim}`,
+  tabJira: 'Jira',
+  tabRegister: 'Register',
+  tabNone: 'None',
+  jiraHelp: 'Search epics, work items and versions. Pick the one that holds the evidence for this claim.',
+  jiraSearch: 'Search Jira',
+  jiraSearchPlaceholder: 'For example, Smart Export',
+  jiraNoResults: 'Nothing found. Try another word.',
+  jiraPicked: (label: string | number) => `Selected: ${label}`,
+  kindIssue: 'Work item',
+  kindVersion: 'Version',
+  registerHelp: 'Pick one or more entries from the evidence register.',
+  registerEmpty: 'The register is empty. Add entries in the ledger, Evidence tab.',
+  noneHelp: 'Use no evidence for this claim. It will show as No evidence found until you pick something else.',
+  save: 'Save and re-verify',
+  cancel: 'Cancel',
+  saved: 'Evidence saved and the claim re-verified.',
+  saving: 'Saving…',
+} as const;
+
+export const settingsCopy = {
+  errors: {
+    regions: 'Choose EU, US or both.',
+    int: (label: string | number, min: string | number, max: string | number) => `${label} must be a whole number from ${min} to ${max}.`,
+    projects: 'Use project keys separated by commas, for example ACME, WEB.',
+    legalProject: 'Use a project key such as LEG.',
+    model: 'Enter a model name.',
+  },
+  labels: {
+    benchmarkMaxAgeMonths: 'Benchmark freshness limit (months)',
+    metricMaxAgeDays: 'Count freshness limit (days)',
+    certWarningDays: 'Certificate expiry warning (days)',
+    dailyCheckCap: 'AI checks per day',
+    maxPageChars: 'Page characters checked',
+    maxTextChars: 'Text characters checked (Rovo and MCP)',
+  },
+} as const;
+
+export const legalCopy = {
+  summary: (claim: string | number) => `Legal review: ${claim}`,
+  label: 'substantiate-review',
+  intro: 'Substantiate asks legal to review this marketing claim. It is an automated check against evidence on file, not legal advice.',
+  claimHeading: 'Claim',
+  verdictHeading: 'Result',
+  reasonHeading: 'Why',
+  evidenceHeading: 'Evidence',
+  suggestedHeading: 'Suggested wording',
+  pageHeading: 'Page',
+  noteHeading: 'Note from the requester',
+  noEvidence: 'No evidence was found.',
+  verdictLine: (verdict: string | number, type: string | number) => `${verdict} (${type})`,
+  evidenceItem: (label: string | number, value: string | number, asOf: string | number) => `${label}: ${value}${asOf ? ` (as of ${asOf})` : ''}`,
+} as const;
+
+export const inlineCommentCopy = {
+  body: (verdict: string | number, reason: string | number) => `Substantiate · ${verdict}: ${reason}`,
+  suggested: (rewrite: string | number) => ` Suggested: '${rewrite}'.`,
+  tail: ' Open Check claims for evidence. Not legal advice.',
+} as const;
