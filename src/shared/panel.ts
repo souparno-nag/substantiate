@@ -220,3 +220,8 @@ export function shortClaim(text: string, max = 60): string {
   const t = text.replace(/\s+/g, ' ').trim();
   return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
 }
+
+/** A check that has been queued or running for longer than this is treated as lost (the consumer's limit is 300 s). */
+export const STUCK_MS = 10 * 60 * 1000;
+export const checkInFlight = (c: Pick<CheckRecord, 'status' | 'startedAt'> | null, nowIso: string): boolean =>
+  !!c && (c.status === 'queued' || c.status === 'running') && Date.parse(nowIso) - Date.parse(c.startedAt) < STUCK_MS;

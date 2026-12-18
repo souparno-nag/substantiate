@@ -1,10 +1,8 @@
 import { Queue } from '@forge/events';
 
-// M0 stubs. Real handlers: M1 (checkWorker), M4 (tripwires, reverify, hourly).
-export const bylineProps = async (): Promise<{ title: string }> => ({ title: 'Check claims' });
+// Stubs. checkWorker and bylineProps are real (M2). Real handlers for tripwires, reverify and hourly: M4.
 export const onIssueUpdated = async (): Promise<void> => {};
 export const onPageUpdated = async (): Promise<void> => {};
-export const checkWorker = async (): Promise<void> => {};
 export const reverifyWorker = async (): Promise<void> => {};
 
 /** Migrations run on install/upgrade and hourly as a fallback (brief section 8). */

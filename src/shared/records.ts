@@ -1,4 +1,4 @@
-import type { Facts, ClaimType, Verdict } from '../engine/types';
+import type { Facts, ClaimType, FlatDoc, Verdict } from '../engine/types';
 
 // Row shapes shared by the data layer, resolvers and pure helpers (brief 8).
 
@@ -65,3 +65,10 @@ export interface CheckDoneDetail {
 
 /** The sentinel user binding meaning "no evidence for this claim" (Change evidence → None). */
 export const NONE_BINDING = { refKind: 'evidence', refId: 'none' } as const;
+
+/** What `startCheck` saves in `checks.flat_json` for the consumer (brief 7.3): the title, the flattened page and where it was cut. */
+export interface StoredFlat {
+  title: string;
+  flat: FlatDoc;
+  truncatedAt: number | null;
+}
