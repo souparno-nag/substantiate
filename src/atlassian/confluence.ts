@@ -40,3 +40,44 @@ export async function createInlineComment(
     return { status: res.status, error: 'Unparseable response' };
   }
 }
+
+// ---- Sample loader (asUser: pages are created as the person who clicked Load) ----
+export interface SpaceSummary {
+  id: string;
+  key: string;
+  name: string;
+}
+export async function listSpaces(): Promise<SpaceSummary[]> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?limit=100&status=current`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Confluence ${res.status}`);
+  const body = (await res.json()) as { results: Array<{ id: string; key: string; name: string; type?: string }> };
+  return body.results.filter((s) => s.type !== 'personal' && s.type !== 'collaboration').map((s) => ({ id: s.id, key: s.key, name: s.name }));
+}
+
+export interface PageRef {
+  id: string;
+  url: string | null;
+  reused: boolean;
+}
+function pageUrl(body: { _links?: { base?: string; webui?: string } }): string | null {
+  const l = body._links;
+  return l?.base && l.webui ? `${l.base}${l.webui}` : null;
+}
+export async function findPageByTitle(spaceId: string, title: string): Promise<PageRef | null> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?title=${title}&limit=1`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return null;
+  const body = (await res.json()) as { results: Array<{ id: string; _links?: { webui?: string } }>; _links?: { base?: string } };
+  const p = body.results[0];
+  return p ? { id: p.id, url: body._links?.base && p._links?.webui ? `${body._links.base}${p._links.webui}` : null, reused: true } : null;
+}
+export async function createPage(spaceId: string, title: string, adf: unknown): Promise<PageRef> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ spaceId, status: 'current', title, body: { representation: 'atlas_doc_format', value: JSON.stringify(adf) } }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Confluence ${res.status}: ${text.slice(0, 300)}`);
+  const body = JSON.parse(text) as { id: string; _links?: { base?: string; webui?: string } };
+  return { id: body.id, url: pageUrl(body), reused: false };
+}
