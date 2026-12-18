@@ -18,3 +18,7 @@
 - **LLM environmental claims with `env_kind` `specific` or `none` are dropped**, because §9.4 has no rule for them.
 - **Performance uses the Jira item's project** for the current-version rule and binds the Jira item and the benchmark together (the brief's "stop at the first binding" would otherwise leave "Exports" without its benchmark).
 - **`tests/fixtures/llm-spike2.json` is the real spike 2 output** (supplied 18 Dec). Note: the real model gave the subject "Smart Export" to the social-proof, performance and security claims. The engine ignores it for social proof and security, but a performance claim keeps it (it appears in the text), and "Smart Export" vs the benchmark subject "export speed" is Jaccard 1/3, below 0.5, so such a claim would bind no benchmark. Worth revisiting in M2 (prefer the code's subject when the claim text names none).
+
+## For M2 (UI copy)
+
+- **"Sample loaded" appears twice** in the Load sample result: once as the `SectionMessage` title and again as its body (`sampleCopy.doneTitle` is used for both in `src/frontend/LoadSample.tsx`; the error and removal messages repeat in the same way). Give the body its own text (for example a one-line summary with the counts) or drop the body, and add the string to `src/copy/strings.ts`.
