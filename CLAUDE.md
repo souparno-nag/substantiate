@@ -37,3 +37,8 @@ Dev site: `one-atlas-kslt` (https://one-atlas-kslt.atlassian.net). Install with 
 **Hooks**
 - On saving `src/engine/**` or `tests/**`: `npm test`.
 - Before each commit: `npm test && npm run typecheck && forge lint`.
+
+**Git and workflow rules**
+- No commit may ever mention Claude, in the message or as a contributor. No `Co-Authored-By` lines naming Claude.
+- Commit after every meaningful change, no matter how small.
+- When I give a milestone prompt, first break it into sub-tasks, then work through them.
