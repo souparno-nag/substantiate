@@ -1177,7 +1177,7 @@ Notes: AI checks are capped at 200 per site per day (then a basic check runs); p
 
 ## 20. Sample launch ("Acme Notes", fictional)
 
-### 20.1 Jira objects (in the project the judge picks; names suffixed so they don't collide)
+### 20.1 Jira objects (in the project the judge picks; version names are fixed, "Acme 4.1", "Acme 4.2", "Acme 4.3": if a version with that name already exists in the project the loader reuses it and says so; only page titles carry "(sample)")
 
 | Object | Fields |
 |---|---|
@@ -1282,6 +1282,7 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 13 Dec | Approval never overrides evidence | Approved claims go stale too |
 | 18 Dec | Schedule moved: start Fri 18, submit Tue 22 by 21:00 IST; cut N1–N5, TWG deployments/goals and the Jira legal panel up front | The original plan slipped; four days left |
 | 18 Dec | Drop followUpPrompt from rovo:agent | Its presence makes forge lint fail with "Agent not allowed"; prompt rule 6 already asks for one next step |
+| 18 Dec | Sample version names carry no suffix; an existing version with the same name is reused | Golden reasons, the video and JUDGES.md quote "Acme 4.2" and "Acme 4.3" verbatim; suffixes would break them |
 
 ## 25. Sources
 

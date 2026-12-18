@@ -1,0 +1,52 @@
+{
+  "_provenance": "RECONSTRUCTED, NOT THE REAL OUTPUT. The raw spike 2 response was never saved to the repo; docs/AI_USAGE.md only records '4 parsed claims, 1,268 in / 478 out tokens' and docs/M1_NOTES.md the unit 'x speed improvement'. Replace this file with the real JSON from the Diagnostics tab (Spike 2) when available.",
+  "input": "Smart Export is available now on all plans. Trusted by 500+ teams, it runs 2x faster than before and is SOC 2 certified.",
+  "usage": {
+    "input_tokens": 1268,
+    "output_tokens": 478
+  },
+  "model": "claude-haiku-5-5",
+  "arguments": {
+    "claims": [
+      {
+        "claim_text": "Smart Export is available now on all plans.",
+        "type": "availability",
+        "subject": "Smart Export",
+        "numbers": [],
+        "universal_scope": true,
+        "confidence": 0.95
+      },
+      {
+        "claim_text": "Trusted by 500+ teams",
+        "type": "social_proof",
+        "subject": "Smart Export",
+        "numbers": [
+          {
+            "value": 500,
+            "unit": "teams"
+          }
+        ],
+        "confidence": 0.9
+      },
+      {
+        "claim_text": "it runs 2x faster than before",
+        "type": "performance",
+        "subject": "Smart Export",
+        "numbers": [
+          {
+            "value": 2,
+            "unit": "x speed improvement"
+          }
+        ],
+        "confidence": 0.85
+      },
+      {
+        "claim_text": "is SOC 2 certified",
+        "type": "security",
+        "subject": "Smart Export",
+        "standard": "SOC 2",
+        "confidence": 0.9
+      }
+    ]
+  }
+}

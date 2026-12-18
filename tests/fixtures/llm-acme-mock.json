@@ -1,0 +1,69 @@
+{
+  "_note": "Mocked report_claims arguments for the AI-path golden test: wrong subjects (Smart Export on the SOC 2 and 500+ claims), a wrong LLM period year, loose units. Hand-written, not a real model response.",
+  "arguments": {
+    "claims": [
+      {
+        "claim_text": "Smart Export is available now on all plans.",
+        "type": "availability",
+        "subject": "Smart Export",
+        "numbers": [],
+        "universal_scope": true,
+        "confidence": 0.97
+      },
+      {
+        "claim_text": "Smart Export is coming in February.",
+        "type": "timing",
+        "subject": "Smart Export",
+        "period_start": "2026-02-01",
+        "period_end": "2026-02-28",
+        "confidence": 0.95
+      },
+      {
+        "claim_text": "Exports run 2× faster than before.",
+        "type": "performance",
+        "subject": "Exports",
+        "numbers": [
+          {
+            "value": 2,
+            "unit": "x speed improvement"
+          }
+        ],
+        "establishment": false,
+        "confidence": 0.93
+      },
+      {
+        "claim_text": "Audit Log is now live for every workspace.",
+        "type": "availability",
+        "subject": "Audit Log",
+        "universal_scope": true,
+        "confidence": 0.96
+      },
+      {
+        "claim_text": "Acme Notes is SOC 2 certified.",
+        "type": "security",
+        "subject": "Smart Export",
+        "standard": "SOC 2",
+        "confidence": 0.98
+      },
+      {
+        "claim_text": "Trusted by 500+ teams worldwide.",
+        "type": "social_proof",
+        "subject": "Smart Export",
+        "numbers": [
+          {
+            "value": 500,
+            "unit": "teams worldwide"
+          }
+        ],
+        "confidence": 0.94
+      },
+      {
+        "claim_text": "Built on our carbon-neutral cloud.",
+        "type": "environmental",
+        "subject": "cloud",
+        "env_kind": "neutrality",
+        "confidence": 0.9
+      }
+    ]
+  }
+}
