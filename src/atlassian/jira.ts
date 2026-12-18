@@ -21,11 +21,23 @@ export interface ProjectSummary {
   key: string;
   name: string;
 }
-export async function listProjects(): Promise<ProjectSummary[]> {
-  const r = await call<{ values: ProjectSummary[] }>(
+export interface ProjectList {
+  /** Company-managed Jira Software projects: the only valid targets for the sample (it needs versions and epics). */
+  eligible: ProjectSummary[];
+  /** Everything else the user can see, with a plain label, so the card can say why it isn't offered. */
+  skipped: Array<ProjectSummary & { reason: 'discovery' | 'team_managed' | 'other' }>;
+}
+export async function listProjects(): Promise<ProjectList> {
+  const r = await call<{ values: Array<ProjectSummary & { projectTypeKey?: string; style?: string }> }>(
     await api.asUser().requestJira(route`/rest/api/3/project/search?maxResults=100&orderBy=name`, { headers: { Accept: 'application/json' } }),
   );
-  return r.values.map((p) => ({ id: p.id, key: p.key, name: p.name }));
+  const out: ProjectList = { eligible: [], skipped: [] };
+  for (const p of r.values) {
+    const base = { id: p.id, key: p.key, name: p.name };
+    if (p.projectTypeKey === 'software' && p.style === 'classic') out.eligible.push(base);
+    else out.skipped.push({ ...base, reason: p.projectTypeKey === 'product_discovery' ? 'discovery' : p.projectTypeKey === 'software' ? 'team_managed' : 'other' });
+  }
+  return out;
 }
 
 export interface ProjectInfo {
@@ -128,4 +140,19 @@ export async function moveToCategory(issueKey: string, category: 'indeterminate'
     if (step.to.statusCategory.key === category) return step.to.name;
   }
   return null;
+}
+
+/** Missing is fine (already deleted): returns 'deleted' | 'missing', throws on anything else. */
+export async function deleteIssue(issueIdOrKey: string): Promise<'deleted' | 'missing'> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueIdOrKey}?deleteSubtasks=true`, { method: 'DELETE' });
+  if (res.status === 404) return 'missing';
+  if (!res.ok) throw new JiraError(res.status, (await res.text()).slice(0, 200));
+  return 'deleted';
+}
+/** Removes a version and clears it from issues (removeAndSwap with no replacement). */
+export async function removeVersion(versionId: string): Promise<'deleted' | 'missing'> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/version/${versionId}/removeAndSwap`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({}) });
+  if (res.status === 404) return 'missing';
+  if (!res.ok) throw new JiraError(res.status, (await res.text()).slice(0, 200));
+  return 'deleted';
 }

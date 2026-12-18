@@ -54,3 +54,8 @@ export async function evidenceTableExists(): Promise<boolean> {
     return false;
   }
 }
+
+export async function deleteEvidenceById(id: string): Promise<boolean> {
+  const res = await sql.prepare('DELETE FROM evidence WHERE id = ?').bindParams(id).execute();
+  return (res.rows as { affectedRows?: number }).affectedRows !== 0;
+}

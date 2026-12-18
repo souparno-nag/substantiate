@@ -232,6 +232,7 @@ permissions:
   scopes:
     - read:page:confluence
     - write:page:confluence
+    - delete:page:confluence     # Remove sample deletes the pages the loader created
     - read:comment:confluence
     - write:comment:confluence
     - read:space:confluence

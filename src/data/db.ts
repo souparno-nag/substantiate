@@ -25,3 +25,7 @@ export async function getSetting(k: string): Promise<string | null> {
   const rows = res.rows as Array<{ v: string }>;
   return rows.length ? rows[0].v : null;
 }
+
+export async function deleteSetting(k: string): Promise<void> {
+  await sql.prepare('DELETE FROM settings WHERE k = ?').bindParams(k).execute();
+}

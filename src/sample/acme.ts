@@ -109,8 +109,48 @@ export interface RegisterPort {
   insert(e: NewEvidence): Promise<string>;
 }
 export interface SettingsPort {
+  get(k: string): Promise<string | null>;
   set(k: string, v: string): Promise<void>;
+  clear(k: string): Promise<void>;
 }
+export interface RemovePorts {
+  deleteIssue(key: string): Promise<'deleted' | 'missing'>;
+  removeVersion(id: string): Promise<'deleted' | 'missing'>;
+  deletePage(id: string): Promise<'deleted' | 'missing'>;
+  deleteEvidence(id: string): Promise<boolean>;
+  findIssueBySummary(projectKey: string, summary: string): Promise<{ id: string; key: string } | null>;
+}
+
+/** What the loader created (and only that): recorded in settings.sample_ids so Remove sample deletes nothing else. */
+export interface SampleIds {
+  project: string;
+  versions: Array<{ id: string; label: string }>;
+  issues: Array<{ id: string; label: string }>;
+  pages: Array<{ id: string; label: string }>;
+  evidence: Array<{ id: string; label: string }>;
+}
+const emptyIds = (project = ''): SampleIds => ({ project, versions: [], issues: [], pages: [], evidence: [] });
+
+/**
+ * Reads settings.sample_ids. The first M1 build stored bare id strings for everything it touched
+ * and no work items; those are normalised, and `legacy` tells Remove to look the epics up by name.
+ */
+export function parseSampleIds(json: string | null): { ids: SampleIds; legacy: boolean } | null {
+  if (!json) return null;
+  try {
+    const o = JSON.parse(json) as Record<string, unknown>;
+    const list = (v: unknown, prefix: string): Array<{ id: string; label: string }> =>
+      Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? { id: x, label: `${prefix} ${x}` } : { id: String((x as { id: unknown }).id), label: String((x as { label?: unknown }).label ?? `${prefix} ${(x as { id: unknown }).id}`) })) : [];
+    const legacy = !Array.isArray(o.issues);
+    return {
+      legacy,
+      ids: { project: String(o.project ?? ''), versions: list(o.versions, 'Version'), issues: list(o.issues, 'Work item'), pages: list(o.pages, 'Page'), evidence: list(o.evidence, 'Register entry') },
+    };
+  } catch {
+    return null;
+  }
+}
+const union = (a: Array<{ id: string; label: string }>, b: Array<{ id: string; label: string }>) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))];
 export interface SampleDeps {
   today: string;
   jira: JiraPort;
@@ -135,6 +175,7 @@ export async function loadSample(deps: SampleDeps, args: { projectKey: string; s
   const d = computeSampleDates(deps.today);
   const items: SampleItem[] = [];
   const warnings: string[] = [];
+  const created = emptyIds(args.projectKey);
   const { jira, confluence, register, settings } = deps;
 
   const project = await jira.getProjectInfo(args.projectKey);
@@ -156,6 +197,7 @@ export async function loadSample(deps: SampleDeps, args: { projectKey: string; s
       }
       const v = await jira.createVersion(project.id, w.name, w.released, w.date);
       items.push({ kind: 'version', label: v.name, status: 'created' });
+      created.versions.push({ id: v.id, label: v.name });
       return { want: w.name, id: v.id };
     }),
   );
@@ -178,6 +220,7 @@ export async function loadSample(deps: SampleDeps, args: { projectKey: string; s
       if (!issue.fixVersionSet) warnings.push(c.fixVersionWarning(issue.key));
       if (!(await jira.moveToCategory(issue.key, e.category))) warnings.push(c.transitionWarning(issue.key, e.wanted));
       items.push({ kind: 'epic', label: `${issue.key} ${e.summary}`, status: 'created' });
+      created.issues.push({ id: issue.key, label: `${issue.key} ${e.summary}` });
     }),
   );
 
@@ -186,23 +229,87 @@ export async function loadSample(deps: SampleDeps, args: { projectKey: string; s
     const found = await confluence.findPageByTitle(args.spaceId, title);
     const page = found ?? (await confluence.createPage(args.spaceId, title, adf));
     items.push({ kind: 'page', label: title, status: found ? 'reused' : 'created', url: page.url });
+    if (!found) created.pages.push({ id: page.id, label: title });
     return page;
   };
   const evidencePage = await ensurePage(c.evidenceTitle, buildEvidencePageAdf(d));
   const launchPage = await ensurePage(c.launchTitle, buildLaunchPageAdf(d.r2Month));
 
   // Register rows (skipped when a row with that title exists).
-  const ids: string[] = [];
   for (const e of buildRegisterEntries(d, evidencePage)) {
     const found = await register.findIdByTitle(e.title);
-    ids.push(found ?? (await register.insert(e)));
+    const id = found ?? (await register.insert(e));
+    if (!found) created.evidence.push({ id, label: e.title });
     items.push({ kind: 'register', label: e.title, status: found ? 'reused' : 'created' });
   }
 
-  await settings.set('sample_ids', JSON.stringify({ project: args.projectKey, versions: versions.map((v) => v.id), pages: [evidencePage.id, launchPage.id], evidence: ids }));
+  // Record only what was created now, merged with an earlier load's records (never things that already existed).
+  const prev = parseSampleIds(await settings.get('sample_ids'))?.ids ?? emptyIds();
+  const all: SampleIds = {
+    project: args.projectKey,
+    versions: union(prev.versions, created.versions),
+    issues: union(prev.issues, created.issues),
+    pages: union(prev.pages, created.pages),
+    evidence: union(prev.evidence, created.evidence),
+  };
+  await settings.set('sample_ids', JSON.stringify(all));
   await settings.set('legal_project_key', args.projectKey);
 
   const order = { version: 0, epic: 1, page: 2, register: 3 } as const;
   items.sort((a, b) => order[a.kind] - order[b.kind]);
   return { items, warnings, launchPageUrl: launchPage.url };
+}
+
+// ---------- Remove sample ----------
+export interface RemoveItem {
+  kind: keyof typeof c.kind;
+  label: string;
+}
+export interface RemoveResult {
+  deleted: RemoveItem[];
+  alreadyGone: RemoveItem[];
+  failed: RemoveItem[];
+  nothingRecorded: boolean;
+}
+
+/** Deletes everything recorded in sample_ids (work items, versions, pages, register rows) and clears sample_ids and legal_project_key. */
+export async function removeSample(deps: { ports: RemovePorts; settings: SettingsPort }): Promise<RemoveResult> {
+  const out: RemoveResult = { deleted: [], alreadyGone: [], failed: [], nothingRecorded: false };
+  const parsed = parseSampleIds(await deps.settings.get('sample_ids'));
+  if (!parsed) return { ...out, nothingRecorded: true };
+  const { ids, legacy } = parsed;
+  const issues = [...ids.issues];
+  if (legacy && ids.project) {
+    // The first build didn't record work items: find the two sample epics by exact name in the recorded project.
+    for (const summary of [c.epics.smart, c.epics.audit]) {
+      const hit = await deps.ports.findIssueBySummary(ids.project, summary);
+      if (hit) issues.push({ id: hit.key, label: `${hit.key} ${summary}` });
+    }
+  }
+  const step = async (kind: RemoveItem['kind'], item: { id: string; label: string }, f: (id: string) => Promise<'deleted' | 'missing' | boolean>): Promise<void> => {
+    const entry = { kind, label: item.label };
+    try {
+      const r = await f(item.id);
+      (r === 'missing' || r === false ? out.alreadyGone : out.deleted).push(entry);
+    } catch {
+      out.failed.push(entry);
+    }
+  };
+  // Work items first (so versions have nothing left pointing at them), then versions, pages, register rows.
+  for (const i of issues) await step('epic', i, deps.ports.deleteIssue);
+  for (const v of ids.versions) await step('version', v, deps.ports.removeVersion);
+  for (const p of ids.pages) await step('page', p, deps.ports.deletePage);
+  for (const e of ids.evidence) await step('register', e, deps.ports.deleteEvidence);
+  if (out.failed.length === 0) {
+    await deps.settings.clear('sample_ids');
+    await deps.settings.clear('legal_project_key');
+  }
+  return out;
+}
+
+export async function sampleStatus(settings: SettingsPort): Promise<{ recorded: boolean; project: string; counts: Record<keyof typeof c.kind, number> }> {
+  const parsed = parseSampleIds(await settings.get('sample_ids'));
+  if (!parsed) return { recorded: false, project: '', counts: { version: 0, epic: 0, page: 0, register: 0 } };
+  const { ids, legacy } = parsed;
+  return { recorded: true, project: ids.project, counts: { version: ids.versions.length, epic: legacy ? 2 : ids.issues.length, page: ids.pages.length, register: ids.evidence.length } };
 }

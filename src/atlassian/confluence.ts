@@ -81,3 +81,11 @@ export async function createPage(spaceId: string, title: string, adf: unknown): 
   const body = JSON.parse(text) as { id: string; _links?: { base?: string; webui?: string } };
   return { id: body.id, url: pageUrl(body), reused: false };
 }
+
+/** Moves a page to the trash. Missing is fine. */
+export async function deletePage(pageId: string): Promise<'deleted' | 'missing'> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { method: 'DELETE' });
+  if (res.status === 404) return 'missing';
+  if (!res.ok) throw new Error(`Confluence ${res.status}`);
+  return 'deleted';
+}
