@@ -1,0 +1,21 @@
+modules:
+  confluence:globalPage:
+    - key: substantiate-hello-world-global-page
+      resource: main
+      render: native
+      resolver:
+        function: resolver
+      title: substantiate
+      route: hello-world
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/ca69aca9-9c48-4a7f-9a0f-8de1c1b2e14c
