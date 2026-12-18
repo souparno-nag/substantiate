@@ -62,6 +62,8 @@ export function defineLedger(resolver: Resolver): void {
         },
         { projectKey: p.projectKey, spaceId: p.spaceId },
       );
+      // Suggested wording ("{company} has a SOC 2 report") needs a name; the sample is Acme Notes.
+      if (!(await getSetting('company_name'))) await upsertSetting('company_name', sampleCopy.company);
       return { ok: true, result };
     } catch (e) {
       // Ids and statuses only; never page text (brief 6.10).
