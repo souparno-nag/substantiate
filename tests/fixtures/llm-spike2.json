@@ -1,52 +1,61 @@
 {
-  "_provenance": "RECONSTRUCTED, NOT THE REAL OUTPUT. The raw spike 2 response was never saved to the repo; docs/AI_USAGE.md only records '4 parsed claims, 1,268 in / 478 out tokens' and docs/M1_NOTES.md the unit 'x speed improvement'. Replace this file with the real JSON from the Diagnostics tab (Spike 2) when available.",
-  "input": "Smart Export is available now on all plans. Trusted by 500+ teams, it runs 2x faster than before and is SOC 2 certified.",
-  "usage": {
-    "input_tokens": 1268,
-    "output_tokens": 478
-  },
-  "model": "claude-haiku-5-5",
-  "arguments": {
+  "_note": "Real Forge LLM output from M0 spike 2, run on one-atlas-kslt on 18 Dec 2026 (claude-haiku-5-5). Parsed report_claims arguments as shown in the Diagnostics tab. Not edited.",
+  "parsed": {
     "claims": [
       {
         "claim_text": "Smart Export is available now on all plans.",
         "type": "availability",
-        "subject": "Smart Export",
+        "confidence": 0.9,
+        "env_kind": "none",
+        "establishment": false,
         "numbers": [],
-        "universal_scope": true,
-        "confidence": 0.95
+        "period_end": "",
+        "period_start": "",
+        "standard": "",
+        "subject": "Smart Export",
+        "universal_scope": true
       },
       {
         "claim_text": "Trusted by 500+ teams",
         "type": "social_proof",
+        "confidence": 0.85,
+        "env_kind": "none",
+        "establishment": false,
+        "numbers": [{ "value": 500, "unit": "teams" }],
+        "period_end": "",
+        "period_start": "",
+        "standard": "",
         "subject": "Smart Export",
-        "numbers": [
-          {
-            "value": 500,
-            "unit": "teams"
-          }
-        ],
-        "confidence": 0.9
+        "universal_scope": false
       },
       {
         "claim_text": "it runs 2x faster than before",
         "type": "performance",
+        "confidence": 0.8,
+        "env_kind": "none",
+        "establishment": false,
+        "numbers": [{ "value": 2, "unit": "x speed improvement" }],
+        "period_end": "",
+        "period_start": "",
+        "standard": "",
         "subject": "Smart Export",
-        "numbers": [
-          {
-            "value": 2,
-            "unit": "x speed improvement"
-          }
-        ],
-        "confidence": 0.85
+        "universal_scope": false
       },
       {
         "claim_text": "is SOC 2 certified",
         "type": "security",
-        "subject": "Smart Export",
+        "confidence": 0.85,
+        "env_kind": "none",
+        "establishment": false,
+        "numbers": [],
+        "period_end": "",
+        "period_start": "",
         "standard": "SOC 2",
-        "confidence": 0.9
+        "subject": "Smart Export",
+        "universal_scope": false
       }
     ]
-  }
+  },
+  "usage": { "input_tokens": 1268, "output_tokens": 478, "total_tokens": 1746 },
+  "model": "claude-haiku-5-5"
 }

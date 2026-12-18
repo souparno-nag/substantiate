@@ -36,7 +36,7 @@ export const STANDARDS: Array<{ name: string; re: RegExp }> = [
 export const SECURITY_KEYWORD = re('\\b(?:certified|certification|compliant|audited|accredited|attested|report)\\b');
 export const CERTIFIED = re('\\b(?:certified|certification)\\b');
 
-const COUNT_UNITS = 'teams|customers|companies|businesses|organizations|organisations|users|developers|brands';
+const COUNT_UNITS = 'teams|workspaces|customers|companies|businesses|organizations|organisations|brands|users|developers|people|members';
 export const SOCIAL_COUNT = re(
   `\\b(?:trusted by|used by|loved by|chosen by|join|over|more than)\\s+(\\d[\\d,]*(?:\\.\\d+)?\\s?[km]?\\+?)\\s*(${COUNT_UNITS})\\b`,
 );

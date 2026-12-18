@@ -72,10 +72,21 @@ describe('register matching (10.3 step 4)', () => {
     expect(r.map((e) => e.id)).toEqual(['ev-soc2']);
     expect(registerMatches(mkClaim('security', 'x', 'ISO 27001', { standard: 'ISO 27001' }), pool.register)).toEqual([]);
   });
-  it('social proof by unit family (the listed count units are one family) or rating', () => {
-    expect(registerMatches(mkClaim('social_proof', 'x', 'customers', { unitFamily: 'count', unitWord: 'customers' }), pool.register).map((e) => e.id)).toEqual(['ev-teams']);
-    expect(registerMatches(mkClaim('social_proof', 'x', 'rating', { unitFamily: 'rating' }), pool.register)).toEqual([]);
+  it('social proof only within the same unit family (teams / organisations / people / rating)', () => {
+    const teams = pool.register.find((e) => e.id === 'ev-teams')!;
+    const m = (valueUnit: string) => ({ ...teams, valueUnit });
+    const claim = (word: string, family: 'teams' | 'organisations' | 'people') => mkClaim('social_proof', 'x', word, { unitFamily: family, unitWord: word });
+    expect(registerMatches(claim('teams', 'teams'), pool.register).map((e) => e.id)).toEqual(['ev-teams']);
+    expect(registerMatches(claim('workspaces', 'teams'), pool.register).map((e) => e.id)).toEqual(['ev-teams']);
+    // a claim about users is never compared with a count of teams
+    expect(registerMatches(claim('users', 'people'), pool.register)).toEqual([]);
+    expect(registerMatches(claim('customers', 'organisations'), pool.register)).toEqual([]);
+    // customers vs companies match; so do users vs members
+    expect(registerMatches(claim('customers', 'organisations'), [m('companies')]).map((e) => e.id)).toEqual(['ev-teams']);
+    expect(registerMatches(claim('users', 'people'), [m('members')]).map((e) => e.id)).toEqual(['ev-teams']);
+    expect(registerMatches(claim('teams', 'teams'), [m('users')])).toEqual([]);
     const rating = reg({ id: 'rt', kind: 'metric', claimType: 'social_proof', valueUnit: 'rating', valueNum: 4.6 });
+    expect(registerMatches(mkClaim('social_proof', 'x', 'rating', { unitFamily: 'rating' }), pool.register)).toEqual([]);
     expect(registerMatches(mkClaim('social_proof', 'x', 'rating', { unitFamily: 'rating' }), [rating]).map((e) => e.id)).toEqual(['rt']);
   });
   it('performance by subject overlap >= 0.5', () => {

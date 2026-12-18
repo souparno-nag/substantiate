@@ -48,6 +48,19 @@ export function singularUnit(w: string): string {
   return w.toLowerCase().replace(/organizations/, 'organisations');
 }
 
+/** Social-proof unit families (brief 9.4): a count only matches a metric in the same family. */
+export type UnitFamily = 'teams' | 'organisations' | 'people' | 'rating';
+const FAMILY: Record<string, UnitFamily> = {
+  teams: 'teams', team: 'teams', workspaces: 'teams', workspace: 'teams',
+  customers: 'organisations', customer: 'organisations', companies: 'organisations', company: 'organisations', businesses: 'organisations', business: 'organisations',
+  organisations: 'organisations', organisation: 'organisations', organizations: 'organisations', organization: 'organisations', brands: 'organisations', brand: 'organisations',
+  users: 'people', user: 'people', developers: 'people', developer: 'people', people: 'people', members: 'people', member: 'people',
+  rating: 'rating', ratings: 'rating', stars: 'rating', star: 'rating',
+};
+export function unitFamilyOf(unit: string | null | undefined): UnitFamily | null {
+  return FAMILY[(unit ?? '').trim().toLowerCase()] ?? null;
+}
+
 export function envTermAndKind(text: string): { term: string; kind: EnvKind } | null {
   const neu = re(ENV_NEUTRALITY.source, 'i').exec(text);
   const gen = re(ENV_GENERIC.source, 'i').exec(text);
@@ -97,8 +110,8 @@ export function extractFacts(type: ClaimType, claimText: string, today: string):
         f.value = n.value;
         f.plus = n.plus;
         f.numberToken = n.token;
-        f.unitFamily = 'count';
         f.unitWord = singularUnit(c[2]);
+        f.unitFamily = unitFamilyOf(f.unitWord) ?? undefined;
         break;
       }
       const r = re(SOCIAL_RATING.source, 'i').exec(claimText);
@@ -116,8 +129,8 @@ export function extractFacts(type: ClaimType, claimText: string, today: string):
         f.value = n.value;
         f.plus = n.plus;
         f.numberToken = n.token;
-        f.unitFamily = 'count';
         f.unitWord = singularUnit(bare[2]);
+        f.unitFamily = unitFamilyOf(f.unitWord) ?? undefined;
       }
       break;
     }

@@ -10,8 +10,10 @@ describe('extractFacts: numbers and units come from code', () => {
     expect(extractFacts('performance', 'Our tests show 3x faster', T)).toMatchObject({ establishment: true, value: 3 });
   });
   it('social proof counts, suffixes and ratings', () => {
-    expect(extractFacts('social_proof', 'Trusted by 500+ teams worldwide.', T)).toMatchObject({ value: 500, plus: true, numberToken: '500+', unitWord: 'teams', unitFamily: 'count' });
-    expect(extractFacts('social_proof', 'Used by 10k customers', T)).toMatchObject({ value: 10000, numberToken: '10k', unitWord: 'customers' });
+    expect(extractFacts('social_proof', 'Trusted by 500+ teams worldwide.', T)).toMatchObject({ value: 500, plus: true, numberToken: '500+', unitWord: 'teams', unitFamily: 'teams' });
+    expect(extractFacts('social_proof', 'Used by 10k customers', T)).toMatchObject({ value: 10000, numberToken: '10k', unitWord: 'customers', unitFamily: 'organisations' });
+    expect(extractFacts('social_proof', 'Loved by 2m users', T)).toMatchObject({ value: 2000000, unitFamily: 'people' });
+    expect(extractFacts('social_proof', 'Used in 50 workspaces', T).unitFamily).toBe('teams');
     expect(extractFacts('social_proof', 'Join 1,250 developers', T).value).toBe(1250);
     expect(extractFacts('social_proof', 'Rated 4.8/5', T)).toMatchObject({ value: 4.8, unitFamily: 'rating' });
     expect(extractFacts('social_proof', '500+ teams', T)).toMatchObject({ value: 500, unitWord: 'teams' });

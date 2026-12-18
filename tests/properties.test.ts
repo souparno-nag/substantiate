@@ -20,7 +20,7 @@ describe('1. social proof', () => {
     .map((r) => ({ measured: r.measured, claimed: r.near ? r.measured + r.delta : r.claimed, ageDays: r.ageDays }));
   const run = (measured: number, claimed: number, ageDays: number) => {
     const metric = reg({ kind: 'metric', claimType: 'social_proof', title: 'Teams', valueNum: measured, valueUnit: 'teams', asOf: addDays(TODAY, -ageDays) });
-    const c = mkClaim('social_proof', `Trusted by ${claimed}+ teams worldwide.`, 'teams', { value: claimed, plus: true, numberToken: `${claimed}+`, unitFamily: 'count', unitWord: 'teams' });
+    const c = mkClaim('social_proof', `Trusted by ${claimed}+ teams worldwide.`, 'teams', { value: claimed, plus: true, numberToken: `${claimed}+`, unitFamily: 'teams', unitWord: 'teams' });
     return verify(c, bundle({ register: [metric] }), ctx());
   };
   it('never contradicted when claimed <= measured; always contradicted when claimed > measured', async () => {
@@ -61,7 +61,7 @@ describe('3. no verifier returns supported for an empty bundle', () => {
   const facts = fc.record(
     {
       value: fc.double({ min: 0, max: 1e6, noNaN: true }), unit: fc.constantFrom('x' as const, '%' as const), superlative: fc.boolean(), establishment: fc.boolean(),
-      plus: fc.boolean(), numberToken: fc.string(), unitFamily: fc.constantFrom('count', 'rating'), unitWord: fc.string(), standard: fc.constantFrom('SOC 2', 'ISO 27001', 'HIPAA'),
+      plus: fc.boolean(), numberToken: fc.string(), unitFamily: fc.constantFrom('teams' as const, 'rating' as const), unitWord: fc.string(), standard: fc.constantFrom('SOC 2', 'ISO 27001', 'HIPAA'),
       certified: fc.boolean(), universalScope: fc.boolean(),
       period: fc.constant({ start: '2027-02-01', end: '2027-02-28', label: 'February 2027' }),
       envKind: fc.constantFrom('generic' as const, 'neutrality' as const, 'future_target' as const), term: fc.string(),
@@ -195,7 +195,7 @@ describe('7. rewrites use only numbers from the evidence and never exceed the ev
       fc.property(fc.integer({ min: 1, max: 1_000_000 }), fc.integer({ min: 1, max: 2_000_000 }), (measured, extra) => {
         const claimed = measured + extra;
         const b = bundle({ register: [reg({ kind: 'metric', claimType: 'social_proof', title: 'T', valueNum: measured, valueUnit: 'teams', asOf: TODAY })] });
-        const r = verify(mkClaim('social_proof', `Trusted by ${claimed}+ teams worldwide.`, 'teams', { value: claimed, plus: true, numberToken: `${claimed}+`, unitFamily: 'count', unitWord: 'teams' }), b, ctx());
+        const r = verify(mkClaim('social_proof', `Trusted by ${claimed}+ teams worldwide.`, 'teams', { value: claimed, plus: true, numberToken: `${claimed}+`, unitFamily: 'teams', unitWord: 'teams' }), b, ctx());
         const nums = numbersIn(r.rewrite ?? '');
         return r.rewrite !== undefined && nums.length === 1 && nums[0] <= measured && allowed(b).has(nums[0]);
       }),

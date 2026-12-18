@@ -698,7 +698,7 @@ Rewrite for 3–5: "In our {Month YYYY} benchmark on v{x}, {subject} ran {measur
 4. Otherwise → `supported`: "{title} is valid until {date}." Within `cert_warning_days` of expiry, add "Expires in {n} days."
 
 **Social proof**
-1. No matching metric (same unit family: teams, customers, companies, users, developers, organisations; or rating) → `no_evidence`: "No {unit} count on file."
+1. No matching metric → `no_evidence`: "No {unit} count on file." A metric matches only within the same unit family: teams (teams, workspaces); organisations (customers, companies, businesses, organizations, organisations, brands); people (users, developers, people, members); rating. A claim about users is never compared with a count of teams.
 2. Claimed > measured → `contradicted`: "Your register says {value} {unit} as of {date}." Rewrite: the claim text with the claimed number replaced by `niceFloor(value)` (keep the "+" and the rest of the sentence); ratings: "Rated {value} out of 5 ({source}, {Month YYYY})".
 3. Metric older than `metric_max_age_days` → `stale`: "This count is {n} days old (your limit is {max})."
 4. Otherwise → `supported`: "Your register says {value} {unit} as of {date}."
@@ -1067,7 +1067,7 @@ Put this section in `CLAUDE.md` and `.kiro/steering/substantiate.md` (Kiro front
 - **Golden:** the §20.4 table, three states (initial, after the fix-version move, after the release), with `today = 2026-12-20` and the §20 dates.
 - **Property-based (fast-check):**
   1. Social proof: never `contradicted` when claimed ≤ measured; always `contradicted` when claimed > measured (fresh metric).
-  2. Timing: moving the release date later never improves the verdict.
+  2. Timing: for planned releases (date ≥ today), moving the release date later never improves the verdict.
   3. No verifier returns `supported` for an empty evidence bundle.
   4. `niceFloor(v) ≤ v` and `v − niceFloor(v) <` the rounding step.
   5. Anchors: the `match_index`-th occurrence of `anchor_text` overlaps the claim, and there are exactly `match_count` occurrences.
@@ -1283,6 +1283,8 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 18 Dec | Schedule moved: start Fri 18, submit Tue 22 by 21:00 IST; cut N1–N5, TWG deployments/goals and the Jira legal panel up front | The original plan slipped; four days left |
 | 18 Dec | Drop followUpPrompt from rovo:agent | Its presence makes forge lint fail with "Agent not allowed"; prompt rule 6 already asks for one next step |
 | 18 Dec | Sample version names carry no suffix; an existing version with the same name is reused | Golden reasons, the video and JUDGES.md quote "Acme 4.2" and "Acme 4.3" verbatim; suffixes would break them |
+| 18 Dec | §16 property 2 holds for planned releases (D ≥ today) only | An overdue release re-planned into the period rightly becomes Supported; rule 6 stays |
+| 18 Dec | Social-proof unit families split into teams / organisations / people / rating | One family let "1M users" be checked against "412 teams" |
 
 ## 25. Sources
 

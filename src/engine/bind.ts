@@ -1,6 +1,5 @@
 import { normaliseText } from './hash';
-import { COUNT_UNIT_WORDS } from './patterns';
-import { normaliseStandard, singularUnit } from './facts';
+import { normaliseStandard, unitFamilyOf } from './facts';
 import type { Binding, Bundle, Claim, JiraItem, JiraVersion, LibraryEntry, RegisterEntry } from './types';
 
 // 10.3 Binding (pure parts). The I/O (JQL search, loading rows) happens outside the engine and
@@ -56,16 +55,15 @@ export function chooseJiraCandidate(subject: string, cands: JiraItem[]): { item:
   return { item: null, ambiguous: true };
 }
 
-const isRating = (e: RegisterEntry) => /rating|star/i.test(e.valueUnit ?? '');
-const isCountUnit = (e: RegisterEntry) => COUNT_UNIT_WORDS.map(singularUnit).includes(singularUnit(e.valueUnit ?? ''));
+const metricFamily = (e: RegisterEntry) => unitFamilyOf(e.valueUnit);
 
 export function registerMatches(claim: Claim, register: RegisterEntry[]): RegisterEntry[] {
   switch (claim.type) {
     case 'security':
       return register.filter((e) => e.kind === 'certificate' && !!claim.facts.standard && normaliseStandard(e.standard ?? '') === claim.facts.standard);
     case 'social_proof':
-      // Same unit family: any of teams/customers/companies/users/developers/organisations, or a rating (brief 9.4).
-      return register.filter((e) => e.kind === 'metric' && (claim.facts.unitFamily === 'rating' ? isRating(e) : isCountUnit(e)));
+      // Only within the same unit family: teams / organisations / people / rating (brief 9.4).
+      return register.filter((e) => e.kind === 'metric' && !!claim.facts.unitFamily && metricFamily(e) === claim.facts.unitFamily);
     case 'performance': {
       if (!claim.subject) return [];
       const subject = claim.subject;

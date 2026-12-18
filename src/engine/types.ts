@@ -48,7 +48,7 @@ export interface Facts {
   // social proof
   plus?: boolean;
   numberToken?: string; // the number text as written, e.g. "500+" or "10k+"
-  unitFamily?: string; // 'count' or 'rating'
+  unitFamily?: 'teams' | 'organisations' | 'people' | 'rating';
   unitWord?: string; // 'teams'
   // security
   standard?: string; // normalised: "SOC 2"

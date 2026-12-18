@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import spike2 from './fixtures/llm-spike2.json';
+import { sampleParagraph } from '../src/copy/strings';
 import { flattenAdf } from '../src/engine/adf';
 import { buildExtractionText, buildSystemPrompt, extractClaims, MAX_CLAIMS, parseLlmArguments, REPORT_CLAIMS_TOOL, truncateFlat } from '../src/engine/extract';
 import type { RawLlmClaim } from '../src/engine/extract';
@@ -46,8 +47,8 @@ describe('parseLlmArguments', () => {
 });
 
 describe('spike 2 output (tests/fixtures/llm-spike2.json)', () => {
-  const llm = parseLlmArguments(spike2.arguments);
-  const flat = flattenAdf(para(spike2.input));
+  const llm = parseLlmArguments(spike2.parsed);
+  const flat = flattenAdf(para(sampleParagraph));
   const claims = extractClaims(flat, { mode: 'ai', today: T, llm, knownSubjects: ['Smart Export'] });
   it('keeps all four claims as exact substrings of the page text', () => {
     expect(claims).toHaveLength(4);

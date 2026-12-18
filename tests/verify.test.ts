@@ -1,6 +1,7 @@
 // Every branch of 9.4, in order.
 import { describe, expect, it } from 'vitest';
 import { verify } from '../src/engine/verify';
+import { bindClaim, bundleFromBindings } from '../src/engine/bind';
 import type { Claim } from '../src/engine/types';
 import { bundle, ctx, item, mkClaim, reg, ver } from './helpers/make';
 
@@ -142,7 +143,7 @@ describe('security', () => {
 
 describe('social proof', () => {
   const metric = reg({ kind: 'metric', claimType: 'social_proof', title: 'Active customer teams', valueNum: 412, valueUnit: 'teams', asOf: '2026-12-10' });
-  const c = (n: number, token: string, plus = true) => mkClaim('social_proof', `Trusted by ${token} teams worldwide.`, 'teams', { value: n, plus, numberToken: token, unitFamily: 'count', unitWord: 'teams' });
+  const c = (n: number, token: string, plus = true) => mkClaim('social_proof', `Trusted by ${token} teams worldwide.`, 'teams', { value: n, plus, numberToken: token, unitFamily: 'teams', unitWord: 'teams' });
   it('1. no metric', () => expect(run(c(500, '500+'), bundle()).reason).toBe('No teams count on file.'));
   it('2. claimed above measured, rewrite keeps the plus and the sentence', () => {
     expect(run(c(500, '500+'), bundle({ register: [metric] }))).toMatchObject({ verdict: 'contradicted', rewrite: 'Trusted by 400+ teams worldwide.' });
@@ -155,6 +156,12 @@ describe('social proof', () => {
     expect(run(c(400, '400+'), bundle({ register: [{ ...metric, asOf: '2026-09-20' }] }))).toMatchObject({ verdict: 'stale', reason: 'This count is 91 days old (your limit is 90).' });
   });
   it('4. supported', () => expect(run(c(400, '400+'), bundle({ register: [metric] })).reason).toBe('Your register says 412 teams as of 10 Dec 2026.'));
+  it('a claim about users is never checked against a count of teams (no_evidence end to end)', () => {
+    const users = mkClaim('social_proof', 'Trusted by 1m users worldwide.', 'users', { value: 1e6, plus: false, numberToken: '1m', unitFamily: 'people', unitWord: 'users' });
+    const b = bindClaim(users, { register: [metric] });
+    expect(b.bindings).toEqual([]);
+    expect(run(users, bundleFromBindings(b.bindings, { items: [], versions: [], register: [metric] }))).toMatchObject({ verdict: 'no_evidence', reason: 'No users count on file.' });
+  });
   it('ratings', () => {
     const rating = reg({ kind: 'metric', claimType: 'social_proof', title: 'App store rating', valueNum: 4.6, valueUnit: 'rating', asOf: '2026-12-01' });
     const rc = mkClaim('social_proof', 'Rated 4.8/5', 'rating', { value: 4.8, unitFamily: 'rating', unitWord: 'rating', numberToken: '4.8' });
