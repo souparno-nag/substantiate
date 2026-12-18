@@ -210,7 +210,7 @@ flowchart LR
 
 | Context | Confluence/Jira REST | Teamwork Graph | LLM |
 |---|---|---|---|
-| UI resolvers | asUser (reads, page edits, Jira creates); asApp for app-authored comments | asUser | no (pushes to queue) |
+| UI resolvers | asUser: page reads and edits, Jira pickers (Change evidence search), Jira creates, visibility checks when showing a card. asApp: Jira evidence reads when verifying or re-verifying (so the stored verdict doesn't depend on who clicked), app-authored comments | asUser | no (pushes to queue) |
 | Queue consumers, triggers, hourly | asApp | **never** (asUser only) | yes (check-page only) |
 | Actions / MCP tools | asUser | asUser | yes |
 
@@ -1285,6 +1285,10 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 18 Dec | Sample version names carry no suffix; an existing version with the same name is reused | Golden reasons, the video and JUDGES.md quote "Acme 4.2" and "Acme 4.3" verbatim; suffixes would break them |
 | 18 Dec | §16 property 2 holds for planned releases (D ≥ today) only | An overdue release re-planned into the period rightly becomes Supported; rule 6 stays |
 | 18 Dec | Social-proof unit families split into teams / organisations / people / rating | One family let "1M users" be checked against "412 teams" |
+| 19 Dec | Jira evidence is read asApp when verifying or re-verifying (also from UI resolvers); evidence lines are re-checked asUser each time a card is shown, and hidden lines also replace the reason with a generic string | A user who can't see SE-1 must not store "No evidence found" for everyone; the panel still never shows them what they can't see |
+| 19 Dec | The Change evidence Jira search runs asUser; the verify after Save runs asApp | People can only bind items they can see; the saved verdict is the same for everyone |
+| 19 Dec | A performance claim keeps the LLM's subject only if it appears in the claim's own sentence; otherwise the subject from the claim text is used | The real model gave "Smart Export" to "Exports run 2× faster…", so no benchmark bound and the sample page would not match §20.4 |
+| 19 Dec | Check details with no column (truncated, why basic mode, cap reached) are stored in the `check_done` event's `detail_json`; claim rows are reused across re-checks by `(content_id, claim_hash)` | Avoids a schema change; keeps state, legal keys and comment ids across re-checks |
 
 ## 25. Sources
 
