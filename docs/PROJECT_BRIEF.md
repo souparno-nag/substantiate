@@ -621,6 +621,7 @@ CREATE TABLE IF NOT EXISTS settings (
 | `max_page_chars` / `max_text_chars` | `20000` / `3000` | Truncation limits |
 | `llm_model` | `claude-haiku-5-5` | Extraction model |
 | `sample_ids` | empty | Ids created by the sample loader |
+| `company_name` | empty | Used in suggested wording ("{Company} has a SOC 2 report"); if empty, taken from the claim's sentence, else "Our company" |
 
 ## 9. Claim rules (the single source of truth)
 
@@ -1288,6 +1289,7 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 19 Dec | Jira evidence is read asApp when verifying or re-verifying (also from UI resolvers); evidence lines are re-checked asUser each time a card is shown, and hidden lines also replace the reason with a generic string | A user who can't see SE-1 must not store "No evidence found" for everyone; the panel still never shows them what they can't see |
 | 19 Dec | The Change evidence Jira search runs asUser; the verify after Save runs asApp | People can only bind items they can see; the saved verdict is the same for everyone |
 | 19 Dec | A performance claim keeps the LLM's subject only if it appears in the claim's own sentence; otherwise the subject from the claim text is used | The real model gave "Smart Export" to "Exports run 2× faster…", so no benchmark bound and the sample page would not match §20.4 |
+| 19 Dec | New setting `company_name` | `ctx.company` (§10.4) had no source in the brief; the SOC 2 rewrite needs a name |
 | 19 Dec | Check details with no column (truncated, why basic mode, cap reached) are stored in the `check_done` event's `detail_json`; claim rows are reused across re-checks by `(content_id, claim_hash)` | Avoids a schema change; keeps state, legal keys and comment ids across re-checks |
 
 ## 25. Sources

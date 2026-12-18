@@ -18,12 +18,12 @@ describe('settings', () => {
     expect(s.evidenceProjects).toEqual(['ACME', 'WEB']);
     expect(s.legalProjectKey).toBe('LEG');
   });
-  const good = { regions: 'EU, US', euConsumerFacing: true, benchmarkMaxAgeMonths: '12', metricMaxAgeDays: '90', certWarningDays: '30', evidenceProjects: 'ACME', legalProjectKey: 'LEG', dailyCheckCap: '200', maxPageChars: '20000', maxTextChars: '3000', llmModel: 'claude-haiku-5-5' };
+  const good = { regions: 'EU, US', euConsumerFacing: true, benchmarkMaxAgeMonths: '12', metricMaxAgeDays: '90', certWarningDays: '30', evidenceProjects: 'ACME', legalProjectKey: 'LEG', dailyCheckCap: '200', maxPageChars: '20000', maxTextChars: '3000', llmModel: 'claude-haiku-5-5', companyName: 'Acme Notes' };
   it('accepts a good form and produces storable rows', () => {
     const r = validateSettings(good);
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.rows).toMatchObject({ regions: 'EU,US', eu_consumer_facing: 'true', benchmark_max_age_months: '12', evidence_projects: 'ACME', legal_project_key: 'LEG', daily_check_cap: '200' });
+      expect(r.rows).toMatchObject({ regions: 'EU,US', eu_consumer_facing: 'true', benchmark_max_age_months: '12', evidence_projects: 'ACME', legal_project_key: 'LEG', daily_check_cap: '200', company_name: 'Acme Notes' });
       expect(Object.keys(r.rows).sort()).toEqual(Object.keys(SETTING_DEFAULTS).sort());
     }
   });

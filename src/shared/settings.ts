@@ -15,6 +15,8 @@ export interface Settings {
   maxPageChars: number;
   maxTextChars: number;
   llmModel: string;
+  /** Used in suggested wording such as "{company} has a SOC 2 report". Empty: taken from the claim's sentence. */
+  companyName: string;
 }
 
 export const SETTING_DEFAULTS: Record<string, string> = {
@@ -29,6 +31,7 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   max_page_chars: '20000',
   max_text_chars: '3000',
   llm_model: 'claude-haiku-5-5',
+  company_name: '',
 };
 
 const REGIONS = ['EU', 'US'];
@@ -56,6 +59,7 @@ export function parseSettings(rows: Record<string, string | undefined>): Setting
     maxPageChars: int(get('max_page_chars'), 20000, 1000, 100000),
     maxTextChars: int(get('max_text_chars'), 3000, 100, 3000),
     llmModel: (get('llm_model') ?? '').trim() || SETTING_DEFAULTS.llm_model,
+    companyName: (get('company_name') ?? '').trim().slice(0, 80),
   };
 }
 
@@ -103,6 +107,10 @@ export function validateSettings(input: Partial<Record<keyof Settings, unknown>>
   const model = String(input.llmModel ?? '').trim();
   if (!model || model.length > 60) errors.llmModel = settingsCopy.errors.model;
   else rows.llm_model = model;
+
+  const company = String(input.companyName ?? '').trim();
+  if (company.length > 80) errors.companyName = settingsCopy.errors.company;
+  else rows.company_name = company;
 
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, rows };
 }

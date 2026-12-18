@@ -228,6 +228,7 @@ export const sampleCopy = {
     renewableText: 'Our EU data centres run on 100% renewable electricity (2026 audit)',
   },
   epics: { smart: 'Smart Export', audit: 'Audit Log' },
+  company: 'Acme Notes',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -352,6 +353,7 @@ export const settingsCopy = {
     projects: 'Use project keys separated by commas, for example ACME, WEB.',
     legalProject: 'Use a project key such as LEG.',
     model: 'Enter a model name.',
+    company: 'Use 80 characters or fewer.',
   },
   labels: {
     benchmarkMaxAgeMonths: 'Benchmark freshness limit (months)',
@@ -361,6 +363,10 @@ export const settingsCopy = {
     maxPageChars: 'Page characters checked',
     maxTextChars: 'Text characters checked (Rovo and MCP)',
   },
+} as const;
+
+export const companyCopy = {
+  fallback: 'Our company',
 } as const;
 
 export const legalCopy = {
