@@ -9,3 +9,12 @@
 ## For M6
 
 - **Duplicate tool in Rovo Studio:** "Check claims in text" appears twice under Create agent → Tools (spike 5, 18 Dec). Investigate in M6. Possible causes to check: the action being listed both as an `action` and through `rovo:mcp`, or a stale earlier deployment.
+
+## Decisions made in M1 (engine)
+
+- **Social proof "unit family"** follows §9.4 literally: teams, customers, companies, users, developers and organisations are one family, so "Trusted by 1M users" would be compared with a register metric of "412 teams". Ratings are a separate family.
+- **Property 2 (timing) is tested for planned dates (on or after today).** An overdue date (before today) is Stale by rule 6; moving it forward into the claimed period gives Supported by rule 7, which a literal "never improves" reading forbids. Tell me if the property or rule 6 should change.
+- **Property 7 (rewrites)** is tested as: every number in a rewrite comes from the evidence bundle, and the replaced social-proof number is `niceFloor(measured)`, which is at most the measured value.
+- **LLM environmental claims with `env_kind` `specific` or `none` are dropped**, because §9.4 has no rule for them.
+- **Performance uses the Jira item's project** for the current-version rule and binds the Jira item and the benchmark together (the brief's "stop at the first binding" would otherwise leave "Exports" without its benchmark).
+- **`tests/fixtures/llm-spike2.json` is reconstructed**, not the real spike 2 output (the raw JSON was never saved). Replace it with the real JSON from the Diagnostics tab.
