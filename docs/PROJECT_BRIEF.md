@@ -868,7 +868,7 @@ UI Kit everywhere (`render: native`, `@forge/react` 11+), so it looks native and
 
 - **At risk:** table of claims in the Not supported and Need attention groups across pages (claim, verdict, page, owner, changed, evidence); Run tripwires now.
 - **Library:** approved claims (wording, type, evidence, approved by and when, status: Still supported / Evidence changed).
-- **Evidence:** register table; Add evidence form (kind, claim type, title, subject, standard, value + unit, version tested, as-of, valid until, flags, link or Confluence page).
+- **Evidence:** register table with Edit and Delete (with a confirmation); Add evidence form (kind, claim type, title, subject, standard, value + unit, version tested, as-of, valid until, flags, link or Confluence page).
 - **Activity:** events timeline.
 - **Settings:** regions, EU consumer-facing, freshness limits, evidence projects, legal project, daily cap, model; **Load sample launch** card (project and space pickers, Load, links to what it created).
 
@@ -1292,6 +1292,7 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 19 Dec | A performance claim keeps the LLM's subject only if it appears in the claim's own sentence; otherwise the subject from the claim text is used | The real model gave "Smart Export" to "Exports run 2× faster…", so no benchmark bound and the sample page would not match §20.4 |
 | 19 Dec | Saving a register entry matches the register again for every claim where nobody picked evidence (user choices, "None" and library bindings are kept; Jira bindings untouched), then re-verifies | Re-verify works from stored bindings, so a claim with "No evidence found" never picked up a newly added entry |
 | 19 Dec | Evidence (add and edit) stays open to everyone who can open the ledger; every edit is logged in Activity | Marketing and legal keep the register without an admin; the log shows who changed what |
+| 20 Dec | Register entries can be deleted (logged as `evidence_changed`; claims using the entry are re-verified; a user's pick of it is kept and finds nothing) | Test entries need removing before the demo, and Remove sample only covers what the loader created |
 | 19 Dec | `LIMIT` is written into SQL statements from a validated integer (`limitTo`), not bound | Forge SQL failed `LIMIT ?` on the site: At risk, Activity and the register re-match; fakes in the tests had accepted it |
 | 19 Dec | Settings changes are logged in Activity (`settings_changed`: who, which keys, old → new), from the form and from Load / Remove sample | Settings has no admin gate, so changes to the rules need a trail |
 | 19 Dec | Settings stays open to everyone who can open the ledger, as a documented limit (§5) | A site-admin gate was wanted. Forge has no server-side site-admin check. Moving Settings to `confluence:globalSettings` and checking `context.moduleKey` was rejected because the Forge docs don't say that module is admin-only, don't list `moduleKey` in the resolver context, and disagree on which context values are safe for authorisation. The Confluence-admin REST check needs a new scope |

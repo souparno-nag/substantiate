@@ -14,4 +14,16 @@ At risk, Library, Evidence, Activity, Settings (with the Load sample card). "Run
   - `confluence:globalSettings`: neither the [module page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/confluence-global-settings/) nor the Confluence modules overview says it is admin-only. An [old community thread](https://community.developer.atlassian.com/t/restricting-global-settings-page-to-admins/54424) reports non-admins opening such a page by URL (may be outdated; not tested here).
   - `moduleKey`: listed for [useProductContext](https://developer.atlassian.com/platform/forge/ui-kit/hooks/use-product-context/) (frontend), not in the [resolver context](https://developer.atlassian.com/platform/forge/runtime-reference/forge-resolver/). That page says not every context value is safe for authorisation; [App context security](https://developer.atlassian.com/platform/forge/app-context-security/) says resolver context is.
   - A later fix would be the Confluence-admin check (`/wiki/rest/api/user/current?expand=operations`, scope `read:confluence-user`).
-- No delete for register entries (not in §11.5); Remove sample deletes only what the loader created.
+- Register entries can be deleted from the Evidence tab (added after the click-through).
+
+## M8 checklist: reset the site right before recording
+
+Carried over from the M3 click-through (step 8 was deferred to here).
+
+- [ ] Apps → Substantiate → Settings: **Remove sample**, then **Load sample launch**. Check that each message shows item counts, the old page's claims leave At risk, and Activity logs any setting that changed.
+- [ ] Remove sample does not cover these; delete them by hand:
+  - [ ] the legal work item **TD-3** in Jira;
+  - [ ] the test pages **"ISO Certification"** and **"SOC 2 certification"** in Confluence;
+  - [ ] the **"ISO 27001 certificate"** register entry (Evidence tab → Delete).
+- [ ] Settings changed during testing: "AI checks per day" back to 200, "Copy is aimed at EU consumers" on.
+- [ ] Open Activity before filming: events about deleted pages are hidden, but register and settings events from testing stay (there is no way to clear them).
