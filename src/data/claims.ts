@@ -104,3 +104,33 @@ export async function listClaimsForRematch(max = 2000): Promise<ClaimRecord[]> {
   }
   return out;
 }
+
+/** Background re-checks record when they last ran, also for claims whose result is unchanged (brief 6.6). */
+export async function touchChecked(ids: string[], at: string): Promise<void> {
+  if (!ids.length) return;
+  await exec(`UPDATE claims SET checked_at = ? WHERE id IN (${placeholders(ids.length)})`, [toDb(at), ...ids]);
+}
+
+/**
+ * Claims the hourly tripwire re-checks (brief 7.3 flow 3): bound to a Jira version or to a dated register entry,
+ * and still on their page. Read in pages of 300.
+ */
+export async function listTripwireClaimIds(max = 3000): Promise<string[]> {
+  const out: string[] = [];
+  let after = '';
+  while (out.length < max) {
+    const page = (
+      await query<{ id: string }>(
+        `SELECT DISTINCT b.claim_id AS id FROM bindings b JOIN claims c ON c.id = b.claim_id
+         WHERE b.claim_id > ? AND c.state NOT IN ('fixed', 'dismissed')
+           AND (b.ref_kind = 'jira_version' OR (b.ref_kind = 'evidence' AND b.ref_id IN (SELECT id FROM evidence WHERE as_of IS NOT NULL OR valid_until IS NOT NULL)))
+         ORDER BY b.claim_id ${limitTo(300)}`,
+        [after],
+      )
+    ).map((r) => String(r.id));
+    out.push(...page);
+    if (page.length < 300) break;
+    after = page[page.length - 1];
+  }
+  return out;
+}

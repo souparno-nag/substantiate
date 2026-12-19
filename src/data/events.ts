@@ -31,17 +31,37 @@ function parse(json: unknown): Record<string, unknown> | null {
   }
 }
 
+const toEvent = (r: Record<string, unknown>): EventRecord => ({
+  id: String(r.id),
+  at: fromDb(r.at as string) ?? new Date(0).toISOString(),
+  kind: String(r.kind) as EventKind,
+  claimId: r.claim_id ? String(r.claim_id) : null,
+  contentId: r.content_id ? String(r.content_id) : null,
+  detail: parse(r.detail_json),
+  actor: r.actor ? String(r.actor) : null,
+});
+
 export async function listEvents(limit: number): Promise<EventRecord[]> {
-  const rows = await query<Record<string, unknown>>(`SELECT * FROM events ORDER BY at DESC ${limitTo(limit)}`);
-  return rows.map((r) => ({
-    id: String(r.id),
-    at: fromDb(r.at as string) ?? new Date(0).toISOString(),
-    kind: String(r.kind) as EventKind,
-    claimId: r.claim_id ? String(r.claim_id) : null,
-    contentId: r.content_id ? String(r.content_id) : null,
-    detail: parse(r.detail_json),
-    actor: r.actor ? String(r.actor) : null,
-  }));
+  return (await query<Record<string, unknown>>(`SELECT * FROM events ORDER BY at DESC ${limitTo(limit)}`)).map(toEvent);
+}
+
+/** A page's verdict changes and comments since `sinceIso`: what the footer comment rate limit and batching read. */
+export async function listNoticeEvents(contentId: string, sinceIso: string): Promise<EventRecord[]> {
+  return (
+    await query<Record<string, unknown>>(
+      `SELECT * FROM events WHERE at >= ? AND content_id = ? AND kind IN ('verdict_changed', 'comment_posted') ORDER BY at DESC ${limitTo(500)}`,
+      [toDb(sinceIso), contentId],
+    )
+  ).map(toEvent);
+}
+
+/** Pages with a verdict change since `sinceIso`: the candidates for a held-back footer comment. */
+export async function pagesWithChanges(sinceIso: string): Promise<string[]> {
+  const rows = await query<{ content_id: string }>(
+    `SELECT DISTINCT content_id FROM events WHERE at >= ? AND kind = 'verdict_changed' AND content_id IS NOT NULL ${limitTo(500)}`,
+    [toDb(sinceIso)],
+  );
+  return rows.map((r) => String(r.content_id));
 }
 
 /** The details of a finished check (truncation, why basic mode, cap), kept on its check_done event. */

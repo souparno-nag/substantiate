@@ -148,6 +148,33 @@ describe('data layer statements (parameter counts are checked by the guard)', ()
   });
 });
 
+describe('tripwire reads and writes', () => {
+  it('the hourly read pages through version-bound and dated-evidence claims still on a page', async () => {
+    canned = [{ id: 'a' }, { id: 'b' }];
+    expect(await claims.listTripwireClaimIds()).toEqual(['a', 'b']);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].statement).toContain("c.state NOT IN ('fixed', 'dismissed')");
+    expect(calls[0].statement).toContain("b.ref_kind = 'jira_version'");
+    expect(calls[0].statement).toContain('valid_until IS NOT NULL');
+    expect(calls[0].statement).toMatch(/LIMIT 300$/);
+  });
+  it('a full page asks for the next one after the last id', async () => {
+    canned = Array.from({ length: 300 }, (_, i) => ({ id: `id${String(i).padStart(3, '0')}` }));
+    await claims.listTripwireClaimIds(600);
+    expect(calls.map((c) => c.params)).toEqual([[''], ['id299']]);
+  });
+  it('touches the check time only, and reads a page’s notices', async () => {
+    await claims.touchChecked([], NOW);
+    expect(calls).toHaveLength(0);
+    await claims.touchChecked(['a', 'b'], NOW);
+    expect(calls[0].statement).toBe('UPDATE claims SET checked_at = ? WHERE id IN (?, ?)');
+    await events.listNoticeEvents('1', NOW);
+    expect(calls[1].params).toEqual(['2026-12-20 10:00:00', '1']);
+    canned = [{ content_id: '1' }];
+    expect(await events.pagesWithChanges(NOW)).toEqual(['1']);
+  });
+});
+
 describe('only src/data/sql.ts talks to SQL', () => {
   it('no other file calls sql.prepare', () => {
     for (const f of readdirSync('src/data')) {
