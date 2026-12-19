@@ -91,3 +91,16 @@ export async function listByLibraryIds(ids: string[]): Promise<ClaimRecord[]> {
   if (!ids.length) return [];
   return (await query<Record<string, unknown>>(`SELECT * FROM claims WHERE library_id IN (${placeholders(ids.length)})`, ids)).map(claimFromRow);
 }
+
+/** Every claim still on a page (not 'fixed'), read in pages of 200 so no single SELECT is large (brief 13.10). */
+export async function listClaimsForRematch(max = 2000): Promise<ClaimRecord[]> {
+  const out: ClaimRecord[] = [];
+  let after = '';
+  while (out.length < max) {
+    const page = (await query<Record<string, unknown>>("SELECT * FROM claims WHERE id > ? AND state <> 'fixed' ORDER BY id LIMIT ?", [after, 200])).map(claimFromRow);
+    out.push(...page);
+    if (page.length < 200) break;
+    after = page[page.length - 1].id;
+  }
+  return out;
+}

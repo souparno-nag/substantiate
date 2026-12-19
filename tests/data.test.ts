@@ -81,6 +81,7 @@ describe('data layer statements (parameter counts are checked by the guard)', ()
     await claims.deleteClaims([]);
     await claims.listAtRisk(50);
     await claims.listByLibraryIds(['l1']);
+    await claims.listClaimsForRematch();
     expect(await claims.listByLibraryIds([])).toEqual([]);
     expect(calls.some((c) => c.statement.includes('SELECT * FROM claims WHERE id IN (?, ?)'))).toBe(true);
   });
