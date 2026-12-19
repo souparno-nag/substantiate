@@ -265,8 +265,10 @@ export async function loadSample(deps: SampleDeps, args: { projectKey: string; s
 export interface RemoveItem {
   kind: keyof typeof c.kind;
   label: string;
-  /** Why a delete failed: the HTTP status or the error's name. Never a message (it can quote page text). */
+  /** Why a delete failed: the error's name and HTTP status. Safe to log. */
   why?: string;
+  /** What Jira said, shown to the person who clicked and never logged (messages stay out of the logs, brief 6.10). */
+  jiraSays?: string;
 }
 export interface RemoveResult {
   deleted: RemoveItem[];
@@ -276,6 +278,19 @@ export interface RemoveResult {
 }
 
 /** Deletes everything recorded in sample_ids (work items, versions, pages, register rows) and clears sample_ids and legal_project_key. */
+/** The first message in a Jira error response ({ errorMessages: [], errors: {} }), if there is one. */
+function jiraMessage(e: unknown): string | null {
+  const detail = (e as { detail?: unknown }).detail;
+  if (typeof detail !== 'string') return null;
+  try {
+    const body = JSON.parse(detail) as { errorMessages?: unknown[]; errors?: Record<string, unknown> };
+    const first = body.errorMessages?.[0] ?? Object.values(body.errors ?? {})[0];
+    return typeof first === 'string' && first ? first.slice(0, 200) : null;
+  } catch {
+    return detail.slice(0, 200) || null;
+  }
+}
+
 export async function removeSample(deps: { ports: RemovePorts; settings: SettingsPort }): Promise<RemoveResult> {
   const out: RemoveResult = { deleted: [], alreadyGone: [], failed: [], nothingRecorded: false };
   const parsed = parseSampleIds(await deps.settings.get('sample_ids'));
@@ -295,7 +310,9 @@ export async function removeSample(deps: { ports: RemovePorts; settings: Setting
       const r = await f(item.id);
       (r === 'missing' || r === false ? out.alreadyGone : out.deleted).push(entry);
     } catch (e) {
-      out.failed.push({ ...entry, why: describeError(e) });
+      // Only for Jira objects: a work item or version error is about Jira, not about page text.
+      const said = kind === 'epic' || kind === 'version' ? jiraMessage(e) : null;
+      out.failed.push({ ...entry, why: describeError(e), ...(said ? { jiraSays: said } : {}) });
     }
   };
   // Work items first (so versions have nothing left pointing at them), then versions, pages, register rows.

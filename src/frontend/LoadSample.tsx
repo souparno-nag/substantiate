@@ -130,6 +130,7 @@ export const LoadSample = ({ onChanged }: { onChanged?: () => void }) => {
               <Lozenge appearance={i.appearance}>{i.tag}</Lozenge>
               <Text>{t.kind[i.kind]}: {i.label}</Text>
               {i.why ? <Text>{t.failedWhy(i.why)}</Text> : null}
+              {i.jiraSays ? <Text>{t.failedJiraSays(i.jiraSays)}</Text> : null}
             </Inline>
           ))}
         </Stack>

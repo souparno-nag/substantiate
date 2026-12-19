@@ -232,6 +232,14 @@ describe('removeSample', () => {
     const out = await removeSample(r.deps);
     expect(out.failed).toEqual([{ kind: 'epic', label: 'SW-1 Smart Export', why: 'JiraError 403' }]);
   });
+  it('passes on what Jira said for a Jira object, and keeps it out of the logged reason', async () => {
+    const r = removeFakes({ sample_ids: recorded });
+    r.deps.ports.removeVersion = async () => {
+      throw Object.assign(new Error('Jira 400'), { name: 'JiraError', status: 400, detail: '{"errorMessages":["You cannot remove this version."],"errors":{}}' });
+    };
+    const out = await removeSample(r.deps);
+    expect(out.failed).toEqual([{ kind: 'version', label: 'Acme 4.1', why: 'JiraError 400', jiraSays: 'You cannot remove this version.' }]);
+  });
   it('with nothing recorded it does nothing', async () => {
     const r = removeFakes({});
     expect(await removeSample(r.deps)).toMatchObject({ nothingRecorded: true, deleted: [] });
