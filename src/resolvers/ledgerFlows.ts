@@ -29,6 +29,7 @@ export interface LedgerPorts {
     listEvidence(): Promise<StoredEvidenceEntry[]>;
     insertEvidence(e: NewEvidence, nowIso: string): Promise<string>;
     updateEvidence(id: string, e: NewEvidence, nowIso: string): Promise<boolean>;
+    deleteEvidence(id: string): Promise<boolean>;
     claimIdsByRef(kind: RefKind, id: string): Promise<string[]>;
     listClaimsForRematch(): Promise<ClaimRecord[]>;
     listBindingsFor(ids: string[]): Promise<Map<string, Binding[]>>;
@@ -180,6 +181,21 @@ export async function saveRegisterEntry(ports: LedgerPorts, id: string | null, f
   return { ok: true, id: entryId, rechecked: affected.length };
 }
 
+/**
+ * Removes an entry. Claims that used it are re-verified: automatic bindings to it go away, a binding a person
+ * picked stays (and now finds nothing), and library bindings are left as they are.
+ */
+export async function deleteRegisterEntry(ports: LedgerPorts, id: string, actor: Actor): Promise<Result<{ rechecked: number }>> {
+  const entry = (await ports.store.listEvidence()).find((e) => e.id === id);
+  if (!entry) return { ok: false, error: ledgerCopy.notFound };
+  const bound = await ports.store.claimIdsByRef('evidence', id); // read before the re-match drops the automatic ones
+  await ports.store.deleteEvidence(id);
+  await ports.store.insertEvent({ at: ports.now(), kind: 'evidence_changed', detail: { title: entry.title, change: 'deleted' }, actor: actor.accountId });
+  const affected = uniq([...bound, ...(await rematchRegister(ports))]);
+  if (affected.length) await ports.reverify(affected, actor.accountId);
+  return { ok: true, rechecked: affected.length };
+}
+
 // ---------- Activity ----------
 export interface ActivityRow {
   id: string;
@@ -214,6 +230,7 @@ export function eventText(e: Pick<EventRecord, 'kind' | 'detail'>): string {
     case 'evidence_changed':
       if (d.change === 'added') return t.evidence_added(str(d.title));
       if (d.change === 'updated') return t.evidence_updated(str(d.title));
+      if (d.change === 'deleted') return t.evidence_deleted(str(d.title));
       return t.evidence_bound(claim);
     case 'sent_to_legal':
       return t.sent_to_legal(claim, str(d.issue));

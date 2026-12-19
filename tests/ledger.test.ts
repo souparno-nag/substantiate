@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeLedger } from './helpers/ledger-fakes';
+import { NOW } from './helpers/fakes';
+import { runCheck } from '../src/jobs/checkWorker';
 import * as ledger from '../src/resolvers/ledgerFlows';
 import { EMPTY_FORM, formFromEntry } from '../src/shared/evidenceForm';
 import { register } from './fixtures/bundles';
@@ -252,5 +254,48 @@ describe('Settings changes are logged in Activity', () => {
         { key: 'company_name', from: '', to: 'Acme Notes' },
       ],
     });
+  });
+});
+
+describe('adding or removing an entry shows in Activity, with the verdicts it changed', () => {
+  const isoPage = { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Acme Notes is ISO 27001 certified.' }] }] };
+  const isoForm = { ...EMPTY_FORM, kind: 'certificate', claimType: 'security', title: 'ISO 27001 certificate', standard: 'ISO 27001', validUntil: '2027-07-08' };
+  const shown = async (t: ReturnType<typeof makeLedger>) => (await ledger.activityRows(t.ledger)).rows.map((r) => r.text);
+
+  it('add after a check: "entry added" and the claim\'s verdict change', async () => {
+    const t = makeLedger({ oneEventLog: true });
+    await runCheck(t.f.deps, t.f.addCheck({ adf: isoPage }), NOW);
+    expect(await ledger.saveRegisterEntry(t.ledger, null, isoForm, actor)).toMatchObject({ ok: true, rechecked: 1 });
+    expect(await shown(t)).toEqual(
+      expect.arrayContaining(['Register entry added: ISO 27001 certificate', "'Acme Notes is ISO 27001 certified.': No evidence found → Supported"]),
+    );
+  });
+  it('add before any check: "entry added" alone', async () => {
+    const t = makeLedger({ oneEventLog: true });
+    await ledger.saveRegisterEntry(t.ledger, null, isoForm, actor);
+    expect(await shown(t)).toEqual(['Register entry added: ISO 27001 certificate']);
+  });
+
+  it('delete: logs it, drops the automatic binding and re-verifies', async () => {
+    const t = await checked({ oneEventLog: true });
+    const soc = t.f.byText('Acme Notes is SOC 2 certified.');
+    expect(await ledger.deleteRegisterEntry(t.ledger, 'ev-soc2', actor)).toEqual({ ok: true, rechecked: 1 });
+    expect(t.f.env.register.map((e) => e.id)).not.toContain('ev-soc2');
+    expect(t.f.bindings.get(soc.id)).toEqual([]);
+    expect(t.f.byText(soc.claimText).verdict).toBe('no_evidence');
+    expect(await shown(t)).toEqual(expect.arrayContaining(['Register entry deleted: SOC 2 Type II report']));
+  });
+  it('delete: a claim where a person picked that entry keeps the choice and has no evidence', async () => {
+    const t = await checked({ oneEventLog: true });
+    const id = t.f.byText('Trusted by 500+ teams worldwide.').id;
+    t.f.bindings.set(id, [{ refKind: 'evidence', refId: 'ev-teams', source: 'user' }]);
+    await ledger.deleteRegisterEntry(t.ledger, 'ev-teams', actor);
+    expect(t.f.bindings.get(id)).toEqual([{ refKind: 'evidence', refId: 'ev-teams', source: 'user' }]);
+    expect(t.f.byText('Trusted by 500+ teams worldwide.').verdict).toBe('no_evidence');
+  });
+  it('delete: an unknown id changes nothing', async () => {
+    const t = await checked({ oneEventLog: true });
+    expect(await ledger.deleteRegisterEntry(t.ledger, 'gone', actor)).toEqual({ ok: false, error: 'That entry no longer exists.' });
+    expect(t.events.filter((e) => e.kind === 'evidence_changed')).toEqual([]);
   });
 });

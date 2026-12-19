@@ -6,6 +6,7 @@ import { fmtDate } from '../../../engine/dates';
 import { fmtNum } from '../../../engine/rewrite';
 import { EMPTY_FORM, formFromEntry } from '../../../shared/evidenceForm';
 import type { EvidenceForm } from '../../../shared/evidenceForm';
+import { call } from '../../api';
 import { EvidenceFormModal } from './EvidenceFormModal';
 import { useLoad } from './useLoad';
 
@@ -18,6 +19,9 @@ export const Evidence = () => {
   const { data, error, reload } = useLoad<{ entries: StoredEvidenceEntry[] }>('ledgerEvidence');
   const [editing, setEditing] = useState<{ id: string | null; form: EvidenceForm } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   if (error) return <SectionMessage appearance="error">{error}</SectionMessage>;
   if (!data) return <Spinner label={ledgerCopy.loading} />;
 
@@ -32,6 +36,18 @@ export const Evidence = () => {
       { key: 'edit', content: '' },
     ],
   };
+  const remove = async (id: string) => {
+    setBusy(true);
+    setSaved(null);
+    setFailed(null);
+    const r = await call<{ rechecked: number }>('deleteRegisterEntry', { id });
+    if (r.ok) setSaved(ledgerCopy.deleted(r.rechecked));
+    else setFailed(r.error);
+    setDeleting(null);
+    await reload();
+    setBusy(false);
+  };
+
   const rows = data.entries.map((e) => ({
     key: e.id,
     cells: [
@@ -53,9 +69,14 @@ export const Evidence = () => {
       {
         key: 'edit',
         content: (
-          <Button appearance="subtle" onClick={() => setEditing({ id: e.id, form: formFromEntry(e) })}>
-            {ledgerCopy.edit}
-          </Button>
+          <Inline space="space.050">
+            <Button appearance="subtle" onClick={() => setEditing({ id: e.id, form: formFromEntry(e) })}>
+              {ledgerCopy.edit}
+            </Button>
+            <Button appearance="subtle" isDisabled={busy} onClick={() => setDeleting({ id: e.id, title: e.title })}>
+              {ledgerCopy.delete}
+            </Button>
+          </Inline>
         ),
       },
     ],
@@ -65,6 +86,20 @@ export const Evidence = () => {
     <Stack space="space.200">
       <Text>{ledgerCopy.evidenceIntro}</Text>
       {saved ? <SectionMessage appearance="success">{saved}</SectionMessage> : null}
+      {failed ? <SectionMessage appearance="error">{failed}</SectionMessage> : null}
+      {deleting ? (
+        <SectionMessage appearance="warning">
+          <Stack space="space.100">
+            <Text>{ledgerCopy.deleteConfirm(deleting.title)}</Text>
+            <Inline space="space.100">
+              <Button appearance="danger" isDisabled={busy} onClick={() => remove(deleting.id)}>
+                {ledgerCopy.deleteConfirmButton}
+              </Button>
+              <Button onClick={() => setDeleting(null)}>{ledgerCopy.cancel}</Button>
+            </Inline>
+          </Stack>
+        </SectionMessage>
+      ) : null}
       <Inline space="space.100">
         <Button appearance="primary" onClick={() => setEditing({ id: null, form: EMPTY_FORM })}>
           {ledgerCopy.addEvidence}

@@ -49,6 +49,7 @@ function portsFor(): LedgerPorts {
       listEvidence,
       insertEvidence,
       updateEvidence,
+      deleteEvidence: deleteEvidenceById,
       claimIdsByRef,
       listClaimsForRematch: () => listClaimsForRematch(),
       listBindingsFor,
@@ -92,7 +93,17 @@ export function defineLedger(resolver: Resolver): void {
     const p = (payload ?? {}) as { id?: unknown; form?: Partial<EvidenceForm> };
     return guarded('saveRegisterEntry', () => ledger.saveRegisterEntry(portsFor(), typeof p.id === 'string' && p.id ? p.id : null, p.form ?? {}, actorOf(context)));
   });
-  resolver.define('ledgerActivity', () => guarded('ledgerActivity', async () => ({ ok: true as const, ...(await ledger.activityRows(portsFor())) })));
+  resolver.define('deleteRegisterEntry', ({ payload, context }) =>
+    guarded('deleteRegisterEntry', () => ledger.deleteRegisterEntry(portsFor(), String((payload as { id?: unknown })?.id ?? ''), actorOf(context))),
+  );
+  resolver.define('ledgerActivity', () =>
+    guarded('ledgerActivity', async () => {
+      const out = await ledger.activityRows(portsFor());
+      // Counts only: tells a missing row on screen apart from one that was never stored.
+      console.log(`activity rows ${out.rows.length}, site-wide ${out.rows.filter((r) => !r.page).length}`);
+      return { ok: true as const, ...out };
+    }),
+  );
   resolver.define('getSettingsView', () => guarded('getSettingsView', async () => ({ ok: true as const, ...(await ledger.settingsView(portsFor())) })));
   resolver.define('saveSettingsForm', ({ payload, context }) =>
     guarded('saveSettingsForm', () => ledger.saveSettingsForm(portsFor(), (payload ?? {}) as Partial<Record<keyof Settings, unknown>>, actorOf(context))),

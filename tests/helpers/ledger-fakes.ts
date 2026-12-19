@@ -4,12 +4,21 @@ import type { StoredEvidenceEntry } from '../../src/data/evidence';
 import { makeFlow } from './flow-fakes';
 
 /** LedgerPorts over the same in-memory data as the panel fakes. */
-export function makeLedger(o: Parameters<typeof makeFlow>[0] = {}) {
+export function makeLedger(o: Parameters<typeof makeFlow>[0] & { oneEventLog?: boolean } = {}) {
   const flow = makeFlow(o);
   const { f, env, page } = flow;
   const saved: Array<Record<string, string>> = [];
   const events: EventRecord[] = [];
   let entry = 0;
+
+  // On the site the check, re-verify and the ledger all write to one events table. `oneEventLog` does the same here.
+  if (o.oneEventLog) {
+    const fromDeps = f.deps.store.insertEvent;
+    f.deps.store.insertEvent = async (e) => {
+      await fromDeps(e);
+      events.push({ id: `e${events.length + 1}`, at: e.at, kind: e.kind, claimId: e.claimId ?? null, contentId: e.contentId ?? null, detail: e.detail ?? null, actor: e.actor ?? null });
+    };
+  }
 
   const ports: LedgerPorts = {
     now: () => env.now,
@@ -31,6 +40,11 @@ export function makeLedger(o: Parameters<typeof makeFlow>[0] = {}) {
       listClaimsForRematch: async () => [...f.claims.values()].filter((c) => c.state !== 'fixed').map((c) => ({ ...c })),
       listBindingsFor: f.deps.store.listBindingsFor,
       replaceBindings: f.deps.store.replaceBindings,
+      deleteEvidence: async (id) => {
+        const before = f.env.register.length;
+        f.env.register = f.env.register.filter((x) => x.id !== id);
+        return f.env.register.length < before;
+      },
       claimIdsByRef: async (kind, refId) => [...f.bindings.entries()].filter(([, b]) => b.some((x) => x.refKind === kind && x.refId === refId)).map(([id]) => id),
       listEvents: async () => [...events].sort((a, b) => b.at.localeCompare(a.at)),
       insertEvent: async (e) => void events.push({ id: `e${events.length + 1}`, at: e.at, kind: e.kind, claimId: e.claimId ?? null, contentId: e.contentId ?? null, detail: e.detail ?? null, actor: e.actor ?? null }),
