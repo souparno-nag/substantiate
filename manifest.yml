@@ -226,6 +226,12 @@ app:
     name: nodejs26.x
     memoryMB: 256
     architecture: arm64
+  # One installation, so one database, for both apps. Without this Jira events and actions read an empty one.
+  compatibility:
+    confluence:
+      required: true
+    jira:
+      required: false
   rovo:
     tag: subst
     description: Checks marketing claims against Jira and Confluence evidence
