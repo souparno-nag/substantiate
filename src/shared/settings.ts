@@ -114,3 +114,36 @@ export function validateSettings(input: Partial<Record<keyof Settings, unknown>>
 
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, rows };
 }
+
+/** The effective settings as stored rows (the inverse of parseSettings), for comparing before and after a change. */
+export function settingsToRows(s: Settings): Record<string, string> {
+  return {
+    regions: s.regions.join(','),
+    eu_consumer_facing: String(s.euConsumerFacing),
+    benchmark_max_age_months: String(s.benchmarkMaxAgeMonths),
+    metric_max_age_days: String(s.metricMaxAgeDays),
+    cert_warning_days: String(s.certWarningDays),
+    evidence_projects: s.evidenceProjects.join(','),
+    legal_project_key: s.legalProjectKey ?? '',
+    daily_check_cap: String(s.dailyCheckCap),
+    max_page_chars: String(s.maxPageChars),
+    max_text_chars: String(s.maxTextChars),
+    llm_model: s.llmModel,
+    company_name: s.companyName,
+  };
+}
+
+export interface SettingChange {
+  key: string;
+  from: string;
+  to: string;
+}
+const LIST_KEYS = new Set(['regions', 'evidence_projects']);
+
+/** The keys whose value differs, in the order of the defaults. A different order of a list is not a change. */
+export function diffSettings(before: Record<string, string>, after: Record<string, string>): SettingChange[] {
+  const same = (key: string, a: string, b: string) => (LIST_KEYS.has(key) ? list(a).sort().join() === list(b).sort().join() : a === b);
+  return Object.keys(SETTING_DEFAULTS)
+    .filter((k) => k in after && !same(k, before[k] ?? '', after[k]))
+    .map((k) => ({ key: k, from: before[k] ?? '', to: after[k] }));
+}

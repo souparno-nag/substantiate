@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SETTING_DEFAULTS, parseSettings, policyOf, validateSettings } from '../src/shared/settings';
+import { SETTING_DEFAULTS, diffSettings, parseSettings, policyOf, settingsToRows, validateSettings } from '../src/shared/settings';
 
 describe('settings', () => {
   it('defaults match brief 8', () => {
@@ -38,5 +38,17 @@ describe('settings', () => {
   });
   it('allows a cap of 0 (basic mode always)', () => {
     expect(validateSettings({ ...good, dailyCheckCap: '0' }).ok).toBe(true);
+  });
+});
+
+describe('settings rows and differences', () => {
+  it('has a row for every stored setting, and reads back the same', () => {
+    const s = parseSettings({ regions: 'US', legal_project_key: 'LEG', evidence_projects: 'ACME,WEB' });
+    expect(Object.keys(settingsToRows(s)).sort()).toEqual(Object.keys(SETTING_DEFAULTS).sort());
+    expect(parseSettings(settingsToRows(s))).toEqual(s);
+  });
+  it('ignores the order of list settings', () => {
+    expect(diffSettings({ regions: 'EU,US', evidence_projects: 'A1,B2' }, { regions: 'US,EU', evidence_projects: 'B2,A1' })).toEqual([]);
+    expect(diffSettings({ regions: 'EU,US' }, { regions: 'US' })).toEqual([{ key: 'regions', from: 'EU,US', to: 'US' }]);
   });
 });
