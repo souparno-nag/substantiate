@@ -17,8 +17,8 @@ interface Targets {
   status: Status | null;
 }
 
-/** Minimal Load sample card (brief 11.5 Settings). The full ledger arrives in M3. */
-export const LoadSample = () => {
+/** Load sample launch card (brief 11.5 Settings). `onChanged` runs after a load or removal (they write settings). */
+export const LoadSample = ({ onChanged }: { onChanged?: () => void }) => {
   const [targets, setTargets] = useState<Targets | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [project, setProject] = useState<Option | null>(null);
@@ -51,6 +51,7 @@ export const LoadSample = () => {
       setOut({ ok: false, error: t.errorTitle });
     }
     await refreshStatus().catch(() => undefined);
+    onChanged?.();
     setBusy(false);
   };
 
@@ -64,10 +65,11 @@ export const LoadSample = () => {
       setRemoved({ ok: false, error: t.errorTitle });
     }
     await refreshStatus().catch(() => undefined);
+    onChanged?.();
     setBusy(false);
   };
 
-  if (loadError) return <SectionMessage appearance="error" title={t.errorTitle}><Text>{t.errorTitle}</Text></SectionMessage>;
+  if (loadError) return <SectionMessage appearance="error" title={t.errorTitle}><Text>{t.loadFailedBody}</Text></SectionMessage>;
   if (!targets) return <Text>{t.loadingTargets}</Text>;
 
   return (
@@ -117,7 +119,7 @@ export const LoadSample = () => {
       {removed?.ok && removed.result && (
         <Stack space="space.100">
           <SectionMessage appearance={removed.result.failed.length ? 'warning' : 'success'} title={t.removedTitle}>
-            <Text>{removed.result.nothingRecorded ? t.removedNothing : removed.result.failed.length ? t.removeFailedNote : t.removedTitle}</Text>
+            <Text>{removed.result.nothingRecorded ? t.removedNothing : removed.result.failed.length ? t.removeFailedNote : t.removedSummary(removed.result.deleted.length, removed.result.alreadyGone.length)}</Text>
           </SectionMessage>
           {[
             ...removed.result.deleted.map((i) => ({ ...i, tag: t.removedTag, appearance: 'removed' as const })),
@@ -134,7 +136,9 @@ export const LoadSample = () => {
       {out && !out.ok && <SectionMessage appearance="error" title={t.errorTitle}><Text>{out.error}</Text></SectionMessage>}
       {out?.ok && out.result && (
         <Stack space="space.100">
-          <SectionMessage appearance="success" title={t.doneTitle}><Text>{t.doneTitle}</Text></SectionMessage>
+          <SectionMessage appearance="success" title={t.doneTitle}>
+            <Text>{t.doneSummary(out.result.items.filter((i) => i.status === 'created').length, out.result.items.filter((i) => i.status !== 'created').length)}</Text>
+          </SectionMessage>
           {out.result.warnings.map((w) => (
             <SectionMessage key={w} appearance="warning"><Text>{w}</Text></SectionMessage>
           ))}
