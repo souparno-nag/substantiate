@@ -188,6 +188,7 @@ export const sampleCopy = {
   removedTag: 'Deleted',
   goneTag: 'Already gone',
   failedTag: 'Could not delete',
+  failedWhy: (why: string | number) => `Reason: ${why}`,
   removeFailedNote: 'Some items could not be deleted, so the sample record was kept. Fix the cause (permissions are the usual one) and click Remove sample again.',
   noSpaces: 'No Confluence spaces found. Create a space first.',
   doneTitle: 'Sample loaded',

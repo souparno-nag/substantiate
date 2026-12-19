@@ -129,6 +129,7 @@ export const LoadSample = ({ onChanged }: { onChanged?: () => void }) => {
             <Inline key={`${i.kind}-${i.label}-${i.tag}`} space="space.100" alignBlock="center">
               <Lozenge appearance={i.appearance}>{i.tag}</Lozenge>
               <Text>{t.kind[i.kind]}: {i.label}</Text>
+              {i.why ? <Text>{t.failedWhy(i.why)}</Text> : null}
             </Inline>
           ))}
         </Stack>

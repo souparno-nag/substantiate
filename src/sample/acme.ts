@@ -1,3 +1,4 @@
+import { describeError } from '../shared/errors';
 import { addDays, addMonths, MONTH_NAMES, parseISO, toISO, fmtDate, fmtMonthYear } from '../engine/dates';
 import type { NewEvidence } from '../data/evidence';
 import { sampleCopy as c } from '../copy/strings';
@@ -264,6 +265,8 @@ export async function loadSample(deps: SampleDeps, args: { projectKey: string; s
 export interface RemoveItem {
   kind: keyof typeof c.kind;
   label: string;
+  /** Why a delete failed: the HTTP status or the error's name. Never a message (it can quote page text). */
+  why?: string;
 }
 export interface RemoveResult {
   deleted: RemoveItem[];
@@ -287,12 +290,12 @@ export async function removeSample(deps: { ports: RemovePorts; settings: Setting
     }
   }
   const step = async (kind: RemoveItem['kind'], item: { id: string; label: string }, f: (id: string) => Promise<'deleted' | 'missing' | boolean>): Promise<void> => {
-    const entry = { kind, label: item.label };
+    const entry: RemoveItem = { kind, label: item.label };
     try {
       const r = await f(item.id);
       (r === 'missing' || r === false ? out.alreadyGone : out.deleted).push(entry);
-    } catch {
-      out.failed.push(entry);
+    } catch (e) {
+      out.failed.push({ ...entry, why: describeError(e) });
     }
   };
   // Work items first (so versions have nothing left pointing at them), then versions, pages, register rows.

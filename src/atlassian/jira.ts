@@ -7,6 +7,7 @@ import type { JiraItem, JiraVersion } from '../engine/types';
 export class JiraError extends Error {
   constructor(public status: number, public detail: string) {
     super(`Jira ${status}`);
+    this.name = 'JiraError';
   }
 }
 

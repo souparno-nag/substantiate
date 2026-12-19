@@ -224,6 +224,14 @@ describe('removeSample', () => {
     expect(out.deleted).toHaveLength(3);
     expect(r.store.sample_ids).toBe(recorded);
   });
+  it('says why a delete failed, by status, never by message', async () => {
+    const r = removeFakes({ sample_ids: recorded });
+    r.deps.ports.deleteIssue = async () => {
+      throw Object.assign(new Error('You do not have permission to delete Smart Export'), { name: 'JiraError', status: 403 });
+    };
+    const out = await removeSample(r.deps);
+    expect(out.failed).toEqual([{ kind: 'epic', label: 'SW-1 Smart Export', why: 'JiraError 403' }]);
+  });
   it('with nothing recorded it does nothing', async () => {
     const r = removeFakes({});
     expect(await removeSample(r.deps)).toMatchObject({ nothingRecorded: true, deleted: [] });

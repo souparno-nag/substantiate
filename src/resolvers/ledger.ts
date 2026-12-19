@@ -129,6 +129,7 @@ export function defineLedger(resolver: Resolver): void {
         ports: { deleteIssue: jira.deleteIssue, removeVersion: jira.removeVersion, deletePage: confluence.deletePage, deleteEvidence: deleteEvidenceById, findIssueBySummary: jira.findIssueBySummary },
         settings: settingsPort,
       });
+      for (const f of result.failed) console.error('removeSample could not delete', f.kind, f.why);
       await logSampleSettings(before, context);
       return { ok: true, result };
     } catch (e) {
