@@ -10,7 +10,7 @@ At risk, Library, Evidence, Activity, Settings (with the Load sample card). "Run
 
 ## Known gaps
 
-- **No admin restriction on Settings or the register** (brief §5, §24). Settings changes are not logged in Activity. Checked in the docs on 19 Dec:
+- **No admin restriction on Settings or the register** (brief §5, §24). Settings changes are logged in Activity (who, which keys, old → new). Checked in the docs on 19 Dec:
   - `confluence:globalSettings`: neither the [module page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/confluence-global-settings/) nor the Confluence modules overview says it is admin-only. An [old community thread](https://community.developer.atlassian.com/t/restricting-global-settings-page-to-admins/54424) reports non-admins opening such a page by URL (may be outdated; not tested here).
   - `moduleKey`: listed for [useProductContext](https://developer.atlassian.com/platform/forge/ui-kit/hooks/use-product-context/) (frontend), not in the [resolver context](https://developer.atlassian.com/platform/forge/runtime-reference/forge-resolver/). That page says not every context value is safe for authorisation; [App context security](https://developer.atlassian.com/platform/forge/app-context-security/) says resolver context is.
   - A later fix would be the Confluence-admin check (`/wiki/rest/api/user/current?expand=operations`, scope `read:confluence-user`).

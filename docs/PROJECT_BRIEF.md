@@ -127,7 +127,7 @@ Pitch line: *"When marketing gets ahead of engineering, Substantiate catches it.
 3. Regions are a site-wide setting (default EU + US, EU consumer-facing).
 4. The rules in §9 are simplified summaries of the sources in §25, written for flagging, not for legal conclusions.
 5. Pages longer than 20,000 characters are checked up to that point, and the panel says so.
-6. Settings and the evidence register have no admin restriction: anyone who can open the ledger can change them (§24, 19 Dec). Evidence edits are logged in Activity; settings changes aren't.
+6. Settings and the evidence register have no admin restriction: anyone who can open the ledger can change them (§24, 19 Dec). Evidence edits and settings changes are logged in Activity.
 
 ## 6. Honesty rules (always apply; they override style)
 
@@ -593,7 +593,7 @@ CREATE TABLE IF NOT EXISTS library (
 CREATE TABLE IF NOT EXISTS events (
   id VARCHAR(36) PRIMARY KEY,
   at DATETIME NOT NULL,
-  kind VARCHAR(32) NOT NULL,            -- check_done | verdict_changed | evidence_changed | sent_to_legal | approved | rejected | rewrite_applied | comment_posted
+  kind VARCHAR(32) NOT NULL,            -- check_done | verdict_changed | evidence_changed | sent_to_legal | approved | rejected | rewrite_applied | comment_posted | settings_changed
   claim_id VARCHAR(36) NULL,
   content_id VARCHAR(40) NULL,
   detail_json TEXT NULL,
@@ -1292,6 +1292,7 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 19 Dec | A performance claim keeps the LLM's subject only if it appears in the claim's own sentence; otherwise the subject from the claim text is used | The real model gave "Smart Export" to "Exports run 2× faster…", so no benchmark bound and the sample page would not match §20.4 |
 | 19 Dec | Saving a register entry matches the register again for every claim where nobody picked evidence (user choices, "None" and library bindings are kept; Jira bindings untouched), then re-verifies | Re-verify works from stored bindings, so a claim with "No evidence found" never picked up a newly added entry |
 | 19 Dec | Evidence (add and edit) stays open to everyone who can open the ledger; every edit is logged in Activity | Marketing and legal keep the register without an admin; the log shows who changed what |
+| 19 Dec | Settings changes are logged in Activity (`settings_changed`: who, which keys, old → new), from the form and from Load / Remove sample | Settings has no admin gate, so changes to the rules need a trail |
 | 19 Dec | Settings stays open to everyone who can open the ledger, as a documented limit (§5) | A site-admin gate was wanted. Forge has no server-side site-admin check. Moving Settings to `confluence:globalSettings` and checking `context.moduleKey` was rejected because the Forge docs don't say that module is admin-only, don't list `moduleKey` in the resolver context, and disagree on which context values are safe for authorisation. The Confluence-admin REST check needs a new scope |
 | 19 Dec | New setting `company_name` | `ctx.company` (§10.4) had no source in the brief; the SOC 2 rewrite needs a name |
 | 19 Dec | Check details with no column (truncated, why basic mode, cap reached) are stored in the `check_done` event's `detail_json`; claim rows are reused across re-checks by `(content_id, claim_hash)` | Avoids a schema change; keeps state, legal keys and comment ids across re-checks |
