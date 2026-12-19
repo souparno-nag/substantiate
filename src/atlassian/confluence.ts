@@ -218,12 +218,14 @@ export async function getPageMeta(pageId: string): Promise<PageMeta | null> {
 
 // ---- Tripwires (asApp: there is no user in a trigger, the hourly job or a consumer; brief 7.4) ----
 
-/** The page's owner, or `found: false` when the app can't see the page (deleted or restricted). */
+/** The page's owner, or `found: false` when the page is trashed, deleted or hidden from the app. */
 export async function getPageOwner(pageId: string): Promise<{ found: boolean; ownerId: string | null }> {
   const res = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { headers: ACCEPT });
   if (res.status === 403 || res.status === 404) return { found: false, ownerId: null };
   if (!res.ok) throw new ConfluenceError(res.status);
-  return { found: true, ownerId: ((await res.json()) as { ownerId?: string }).ownerId ?? null };
+  const page = (await res.json()) as { ownerId?: string; status?: string };
+  if (page.status && page.status !== 'current') return { found: false, ownerId: null };
+  return { found: true, ownerId: page.ownerId ?? null };
 }
 
 /** Posts a footer comment (ADF). False when Confluence refuses; the changes then stay waiting. */
