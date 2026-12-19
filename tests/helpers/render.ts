@@ -24,7 +24,8 @@ export async function renderForge(load: () => Promise<React.ComponentType>, reso
   (globalThis as { window?: unknown }).window = globalThis;
   const Component = await load();
   const { default: ForgeReconciler } = await import('@forge/react');
-  ForgeReconciler.render(React.createElement(Component));
+  // @forge/react carries its own React type definitions, which don't unify with the root ones.
+  ForgeReconciler.render(React.createElement(Component) as unknown as Parameters<typeof ForgeReconciler.render>[0]);
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
   if (!doc) throw new Error('nothing was rendered');
   return doc;
