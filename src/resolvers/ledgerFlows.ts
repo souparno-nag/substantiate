@@ -1,0 +1,215 @@
+import { claimTypeLabels, ledgerCopy, panelCopy, verdictLabels } from '../copy/strings';
+import type { PageTitle } from '../atlassian/confluence';
+import type { ProjectChoice } from '../atlassian/jira';
+import type { EventKind, EventRecord } from '../data/events';
+import type { NewEvidence, StoredEvidenceEntry } from '../data/evidence';
+import type { LibraryEntry, RefKind, Verdict } from '../engine/types';
+import { groupOf, verdictMeta } from '../engine/verdict';
+import type { VerdictGroup } from '../engine/verdict';
+import { buildCard, parseEvidence } from '../shared/panel';
+import type { Visibility } from '../shared/panel';
+import type { ClaimRecord, ClaimState } from '../shared/records';
+import type { Settings } from '../shared/settings';
+import { validateSettings } from '../shared/settings';
+import { validateEvidence } from '../shared/evidenceForm';
+import type { EvidenceForm } from '../shared/evidenceForm';
+import type { Actor, Result } from './flows';
+
+// The logic behind the ledger resolvers (brief 11.5). Ports are injected: ledger.ts wires the real ones.
+
+export interface LedgerPorts {
+  now(): string;
+  store: {
+    listAtRisk(limit: number): Promise<ClaimRecord[]>;
+    getCheckOwners(ids: string[]): Promise<Map<string, string | null>>;
+    listLibrary(): Promise<LibraryEntry[]>;
+    listClaimsByLibraryIds(ids: string[]): Promise<ClaimRecord[]>;
+    listEvidence(): Promise<StoredEvidenceEntry[]>;
+    insertEvidence(e: NewEvidence, nowIso: string): Promise<string>;
+    updateEvidence(id: string, e: NewEvidence, nowIso: string): Promise<boolean>;
+    claimIdsByRef(kind: RefKind, id: string): Promise<string[]>;
+    listEvents(limit: number): Promise<EventRecord[]>;
+    insertEvent(e: { at: string; kind: EventKind; claimId?: string | null; contentId?: string | null; detail?: Record<string, unknown> | null; actor?: string | null }): Promise<void>;
+    loadSettings(): Promise<Settings>;
+    saveSettings(rows: Record<string, string>): Promise<void>;
+  };
+  confluence: { getPageTitles(ids: string[]): Promise<Map<string, PageTitle>> }; // asUser: unseen pages are absent
+  jira: {
+    visibleIssueIds(ids: string[]): Promise<Set<string>>;
+    visibleProjectKeys(keys: string[]): Promise<Set<string>>;
+    listAllProjects(): Promise<ProjectChoice[]>;
+  };
+  reverify(claimIds: string[], actor: string | null): Promise<unknown>;
+}
+
+const uniq = (x: string[]) => Array.from(new Set(x));
+
+async function visibility(ports: LedgerPorts, claims: ClaimRecord[]): Promise<Visibility> {
+  const issues: string[] = [];
+  const projects: string[] = [];
+  for (const c of claims) for (const l of parseEvidence(c.evidenceJson).lines) if (l.ref) (l.ref.kind === 'jira_issue' ? issues : projects).push(l.ref.kind === 'jira_issue' ? l.ref.id : l.ref.projectKey);
+  const [issueIds, projectKeys] = await Promise.all([ports.jira.visibleIssueIds(uniq(issues)), ports.jira.visibleProjectKeys(uniq(projects))]);
+  return { issueIds, projectKeys };
+}
+
+// ---------- At risk ----------
+export interface AtRiskRow {
+  id: string;
+  claimText: string;
+  verdictLabel: string;
+  lozenge: 'success' | 'moved' | 'removed';
+  icon: string;
+  group: VerdictGroup;
+  state: ClaimState;
+  legalIssueKey: string | null;
+  page: { id: string; title: string; url: string | null };
+  ownerId: string | null;
+  changedAt: string;
+  evidence: string;
+}
+const RANK: Record<VerdictGroup, number> = { not_supported: 0, attention: 1, ok: 2 };
+
+export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; now: string }> {
+  const claims = await ports.store.listAtRisk(200);
+  const titles = await ports.confluence.getPageTitles(uniq(claims.map((c) => c.contentId)));
+  const visible = claims.filter((c) => titles.has(c.contentId));
+  const [vis, owners] = await Promise.all([visibility(ports, visible), ports.store.getCheckOwners(uniq(visible.map((c) => c.checkId)))]);
+  const rows = visible.map((c): AtRiskRow => {
+    const card = buildCard(c, vis);
+    const page = titles.get(c.contentId)!;
+    const first = card.lines[0];
+    return {
+      id: c.id,
+      claimText: c.claimText,
+      verdictLabel: card.verdictLabel,
+      lozenge: card.lozenge,
+      icon: card.icon,
+      group: card.group,
+      state: c.state,
+      legalIssueKey: c.legalIssueKey,
+      page: { id: page.id, title: page.title, url: page.url },
+      ownerId: owners.get(c.checkId)?.split(',')[0] || null,
+      changedAt: c.verdictChangedAt ?? c.checkedAt,
+      evidence: !first ? ledgerCopy.noEvidenceShort : first.hidden ? panelCopy.hiddenEvidence : first.value ? `${first.label}: ${first.value}` : first.label,
+    };
+  });
+  rows.sort((a, b) => RANK[a.group] - RANK[b.group] || b.changedAt.localeCompare(a.changedAt) || a.id.localeCompare(b.id));
+  return { rows, now: ports.now() };
+}
+
+// ---------- Library ----------
+export interface LibraryRow {
+  id: string;
+  wording: string;
+  typeLabel: string;
+  evidence: string;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  status: 'supported' | 'changed' | 'unused' | 'retired';
+}
+export async function libraryRows(ports: LedgerPorts): Promise<LibraryRow[]> {
+  const entries = await ports.store.listLibrary();
+  if (!entries.length) return [];
+  const [claims, register] = await Promise.all([ports.store.listClaimsByLibraryIds(entries.map((e) => e.id)), ports.store.listEvidence()]);
+  const titles = new Map(register.map((r) => [r.id, r.title]));
+  return entries.map((e): LibraryRow => {
+    const linked = claims.filter((c) => c.libraryId === e.id && c.state !== 'dismissed' && c.state !== 'fixed');
+    const named = e.bindings.filter((b) => b.refKind === 'evidence').map((b) => titles.get(b.refId)).filter((t): t is string => !!t);
+    const jiraCount = e.bindings.filter((b) => b.refKind === 'jira_issue').length;
+    const status: LibraryRow['status'] =
+      e.status === 'retired' ? 'retired' : !linked.length ? 'unused' : linked.every((c) => groupOf(c.verdict) === 'ok') ? 'supported' : 'changed';
+    return {
+      id: e.id,
+      wording: e.canonicalText,
+      typeLabel: claimTypeLabels[e.claimType],
+      evidence: [...named, ...(jiraCount ? [ledgerCopy.jiraRefs(jiraCount)] : [])].join(', ') || ledgerCopy.noEvidenceShort,
+      approvedBy: e.approvedBy ?? null,
+      approvedAt: e.approvedAt ?? null,
+      status,
+    };
+  });
+}
+
+// ---------- Evidence register ----------
+export async function saveRegisterEntry(ports: LedgerPorts, id: string | null, form: Partial<EvidenceForm>, actor: Actor): Promise<Result<{ id: string; rechecked: number }> | { ok: false; error: string; fieldErrors: Partial<Record<keyof EvidenceForm, string>> }> {
+  const v = validateEvidence(form);
+  if (!v.ok) return { ok: false, error: ledgerCopy.fixErrors, fieldErrors: v.errors };
+  const now = ports.now();
+  let entryId = id;
+  if (entryId) {
+    if (!(await ports.store.listEvidence()).some((e) => e.id === entryId)) return { ok: false, error: ledgerCopy.notFound };
+    await ports.store.updateEvidence(entryId, v.value, now);
+  } else {
+    entryId = await ports.store.insertEvidence({ ...v.value, ownerAccountId: actor.accountId }, now);
+  }
+  await ports.store.insertEvent({ at: now, kind: 'evidence_changed', detail: { title: v.value.title, change: id ? 'updated' : 'added' }, actor: actor.accountId });
+  // The reverse index (brief 10.5): claims already bound to this entry are re-verified at once.
+  const bound = await ports.store.claimIdsByRef('evidence', entryId);
+  if (bound.length) await ports.reverify(bound, actor.accountId);
+  return { ok: true, id: entryId, rechecked: bound.length };
+}
+
+// ---------- Activity ----------
+export interface ActivityRow {
+  id: string;
+  at: string;
+  text: string;
+  page: { title: string; url: string | null } | null;
+  /** Account id, or null for the app itself. */
+  actor: string | null;
+}
+const verdictText = (v: unknown): string => (typeof v === 'string' && v in verdictLabels ? verdictMeta(v as Verdict).label : '');
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+export function eventText(e: Pick<EventRecord, 'kind' | 'detail'>): string {
+  const d = e.detail ?? {};
+  const t = ledgerCopy.events;
+  const claim = str(d.claim);
+  switch (e.kind) {
+    case 'check_done':
+      return t.check_done(Number(d.claims ?? 0), d.mode === 'basic' ? panelCopy.modeLabel.basic : panelCopy.modeLabel.ai);
+    case 'verdict_changed':
+      return t.verdict_changed(claim, verdictText(d.from), verdictText(d.to));
+    case 'evidence_changed':
+      if (d.change === 'added') return t.evidence_added(str(d.title));
+      if (d.change === 'updated') return t.evidence_updated(str(d.title));
+      return t.evidence_bound(claim);
+    case 'sent_to_legal':
+      return t.sent_to_legal(claim, str(d.issue));
+    case 'approved':
+      return t.approved(claim);
+    case 'rejected':
+      return t.rejected(claim);
+    case 'rewrite_applied':
+      return t.rewrite_applied(claim, str(d.rewrite));
+    case 'comment_posted':
+      return t.comment_posted(claim);
+    default:
+      return '';
+  }
+}
+
+export async function activityRows(ports: LedgerPorts): Promise<{ rows: ActivityRow[]; now: string }> {
+  const events = await ports.store.listEvents(100);
+  const titles = await ports.confluence.getPageTitles(uniq(events.map((e) => e.contentId).filter((x): x is string => !!x)));
+  const rows = events
+    // Events about a page quote its text, so they are only shown to people who can see the page.
+    .filter((e) => !e.contentId || titles.has(e.contentId))
+    .map((e): ActivityRow => {
+      const page = e.contentId ? titles.get(e.contentId)! : null;
+      return { id: e.id, at: e.at, text: eventText(e), page: page ? { title: page.title, url: page.url } : null, actor: e.actor && e.actor !== 'app' ? e.actor : null };
+    });
+  return { rows, now: ports.now() };
+}
+
+// ---------- Settings ----------
+export async function settingsView(ports: LedgerPorts): Promise<{ settings: Settings; projects: ProjectChoice[] }> {
+  const [settings, projects] = await Promise.all([ports.store.loadSettings(), ports.jira.listAllProjects().catch(() => [])]);
+  return { settings, projects };
+}
+export async function saveSettingsForm(ports: LedgerPorts, input: Partial<Record<keyof Settings, unknown>>): Promise<{ ok: true } | { ok: false; error: string; fieldErrors: Record<string, string> }> {
+  const v = validateSettings(input);
+  if (!v.ok) return { ok: false, error: ledgerCopy.fixErrors, fieldErrors: v.errors };
+  await ports.store.saveSettings(v.rows);
+  return { ok: true };
+}
