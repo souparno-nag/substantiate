@@ -68,10 +68,10 @@ describe('Evidence register', () => {
     expect(t.f.byText(TEAMS).verdict).toBe('supported');
     expect(t.events.at(-1)).toMatchObject({ kind: 'evidence_changed', detail: { title: 'Active customer teams', change: 'updated' }, actor: 'user-1' });
   });
-  it('adds an entry; nothing is bound to it yet', async () => {
+  it('adds an entry, which the environmental claim picks up', async () => {
     const t = await checked();
     const r = await ledger.saveRegisterEntry(t.ledger, null, { ...formFromEntry({ ...register[3], confluencePageId: null }), title: 'Another note' }, actor);
-    expect(r).toMatchObject({ ok: true, rechecked: 0 });
+    expect(r).toMatchObject({ ok: true, rechecked: 1 });
     expect(t.f.env.register.map((e) => e.title)).toContain('Another note');
   });
   it('returns field errors and stores nothing for a bad form', async () => {
@@ -86,6 +86,80 @@ describe('Evidence register', () => {
   it('refuses to edit an entry that no longer exists', async () => {
     const t = await checked();
     expect(await ledger.saveRegisterEntry(t.ledger, 'gone', benchForm, actor)).toEqual({ ok: false, error: 'That entry no longer exists.' });
+  });
+});
+
+describe('Evidence save re-matches the register (claims nobody picked evidence for)', () => {
+  const SOC = 'Acme Notes is SOC 2 certified.';
+  const certForm = { ...EMPTY_FORM, kind: 'certificate', claimType: 'security', title: 'SOC 2 Type II report', standard: 'SOC 2', validUntil: '2027-07-08' };
+  /** A check run while the register has no SOC 2 certificate: the claim is bound to nothing. */
+  async function withoutCert() {
+    const t = makeLedger();
+    t.f.env.register = t.f.env.register.filter((e) => e.kind !== 'certificate');
+    await t.checked();
+    return t;
+  }
+  const bound = (t: Awaited<ReturnType<typeof withoutCert>>, text: string) => t.f.bindings.get(t.f.byText(text).id) ?? [];
+
+  it('a no_evidence claim becomes bound and re-verified after a matching entry is added', async () => {
+    const t = await withoutCert();
+    expect(t.f.byText(SOC).verdict).toBe('no_evidence');
+    expect(bound(t, SOC)).toEqual([]);
+
+    const r = await ledger.saveRegisterEntry(t.ledger, null, certForm, actor);
+    expect(r).toEqual({ ok: true, id: 'new-ev-1', rechecked: 1 });
+    expect(bound(t, SOC)).toEqual([{ refKind: 'evidence', refId: 'new-ev-1', source: 'auto' }]);
+    expect(t.f.byText(SOC)).toMatchObject({ verdict: 'needs_qualifier', rewrite: 'Acme Notes has a SOC 2 Type II report from an independent auditor.' });
+    expect(t.f.calls.events.some((e) => e.kind === 'verdict_changed' && e.detail!.from === 'no_evidence')).toBe(true);
+  });
+
+  it('leaves evidence a person picked alone, including "None"', async () => {
+    const none = await withoutCert();
+    const id = none.f.byText(SOC).id;
+    none.f.bindings.set(id, [{ refKind: 'evidence', refId: 'none', source: 'user' }]);
+    await ledger.saveRegisterEntry(none.ledger, null, certForm, actor);
+    expect(none.f.bindings.get(id)).toEqual([{ refKind: 'evidence', refId: 'none', source: 'user' }]);
+    expect(none.f.byText(SOC).verdict).toBe('no_evidence');
+
+    const picked = await withoutCert();
+    const pid = picked.f.byText(SOC).id;
+    picked.f.bindings.set(pid, [{ refKind: 'evidence', refId: 'ev-renew', source: 'user' }]);
+    await ledger.saveRegisterEntry(picked.ledger, null, certForm, actor);
+    expect(picked.f.bindings.get(pid)).toEqual([{ refKind: 'evidence', refId: 'ev-renew', source: 'user' }]);
+  });
+
+  it('leaves a claim bound through the library alone (brief 9.3)', async () => {
+    const t = await withoutCert();
+    const id = t.f.byText(SOC).id;
+    t.f.bindings.set(id, [{ refKind: 'library', refId: 'lib-1', source: 'library' }]);
+    await ledger.saveRegisterEntry(t.ledger, null, certForm, actor);
+    expect(t.f.bindings.get(id)).toEqual([{ refKind: 'library', refId: 'lib-1', source: 'library' }]);
+  });
+
+  it('keeps the Jira binding when it adds a benchmark to a performance claim', async () => {
+    const t = makeLedger();
+    t.f.env.register = t.f.env.register.filter((e) => e.kind !== 'benchmark');
+    await t.checked();
+    const PERF = 'Exports run 2× faster than before.';
+    const before = bound(t, PERF).filter((b) => b.refKind !== 'evidence');
+    expect(t.f.byText(PERF).verdict).toBe('no_evidence');
+    await ledger.saveRegisterEntry(t.ledger, null, { ...EMPTY_FORM, kind: 'benchmark', claimType: 'performance', title: 'Export speed benchmark', subject: 'export speed', value: '2.1', unit: 'x', versionTested: '3.8', asOf: '2026-10-20' }, actor);
+    expect(bound(t, PERF)).toEqual([...before, { refKind: 'evidence', refId: 'new-ev-1', source: 'auto' }]);
+    expect(t.f.byText(PERF).verdict).not.toBe('no_evidence');
+  });
+
+  it('unbinds an entry that was edited so it no longer matches', async () => {
+    const t = await checked();
+    await ledger.saveRegisterEntry(t.ledger, 'ev-soc2', { ...certForm, standard: 'ISO 27001' }, actor);
+    expect(bound(t, SOC)).toEqual([]);
+    expect(t.f.byText(SOC).verdict).toBe('no_evidence');
+  });
+
+  it('skips claims whose wording was already applied', async () => {
+    const t = await withoutCert();
+    t.f.byText(SOC).state = 'fixed';
+    expect(await ledger.saveRegisterEntry(t.ledger, null, certForm, actor)).toMatchObject({ rechecked: 0 });
+    expect(bound(t, SOC)).toEqual([]);
   });
 });
 

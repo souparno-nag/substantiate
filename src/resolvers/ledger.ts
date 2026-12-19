@@ -3,8 +3,8 @@ import * as confluence from '../atlassian/confluence';
 import * as jira from '../atlassian/jira';
 import { ledgerCopy, sampleCopy } from '../copy/strings';
 import { getCheckOwners } from '../data/checks';
-import { claimIdsByRef } from '../data/bindings';
-import { listAtRisk, listByLibraryIds } from '../data/claims';
+import { claimIdsByRef, listBindingsFor, replaceBindings } from '../data/bindings';
+import { listAtRisk, listByLibraryIds, listClaimsForRematch } from '../data/claims';
 import { listEvidence, updateEvidence } from '../data/evidence';
 import { insertEvent, listEvents } from '../data/events';
 import { listLibrary } from '../data/library';
@@ -49,6 +49,9 @@ function portsFor(): LedgerPorts {
       insertEvidence,
       updateEvidence,
       claimIdsByRef,
+      listClaimsForRematch: () => listClaimsForRematch(),
+      listBindingsFor,
+      replaceBindings,
       listEvents,
       insertEvent,
       loadSettings,

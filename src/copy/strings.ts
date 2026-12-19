@@ -461,8 +461,8 @@ export const ledgerCopy = {
   save: 'Save',
   saving: 'Saving…',
   cancel: 'Cancel',
-  savedAdded: 'Entry added. Check a page again, or use Change evidence on a claim, to use it.',
-  savedUpdated: (n: string | number) => `Entry saved. ${n} claim(s) using it were re-verified.`,
+  savedAdded: (n: string | number) => `Entry added. ${n} claim(s) re-verified.`,
+  savedUpdated: (n: string | number) => `Entry saved. ${n} claim(s) re-verified.`,
   saveFailed: "The entry couldn't be saved.",
   notFound: 'That entry no longer exists.',
   fields: {

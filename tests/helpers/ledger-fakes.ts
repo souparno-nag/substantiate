@@ -28,6 +28,9 @@ export function makeLedger(o: Parameters<typeof makeFlow>[0] = {}) {
         f.env.register = f.env.register.map((x) => (x.id === id ? toEntry(id, e) : x));
         return true;
       },
+      listClaimsForRematch: async () => [...f.claims.values()].filter((c) => c.state !== 'fixed').map((c) => ({ ...c })),
+      listBindingsFor: f.deps.store.listBindingsFor,
+      replaceBindings: f.deps.store.replaceBindings,
       claimIdsByRef: async (kind, refId) => [...f.bindings.entries()].filter(([, b]) => b.some((x) => x.refKind === kind && x.refId === refId)).map(([id]) => id),
       listEvents: async () => [...events].sort((a, b) => b.at.localeCompare(a.at)),
       insertEvent: async (e) => void events.push({ id: `e${events.length + 1}`, at: e.at, kind: e.kind, claimId: e.claimId ?? null, contentId: e.contentId ?? null, detail: e.detail ?? null, actor: e.actor ?? null }),

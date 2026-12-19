@@ -27,7 +27,7 @@ export const EvidenceFormModal = ({ id, initial, onClose, onSaved }: { id: strin
     setErrors({});
     const r = await call<{ rechecked: number }>('saveRegisterEntry', { id, form });
     setSaving(false);
-    if (r.ok) onSaved(id ? ledgerCopy.savedUpdated(r.rechecked) : ledgerCopy.savedAdded);
+    if (r.ok) onSaved(id ? ledgerCopy.savedUpdated(r.rechecked) : ledgerCopy.savedAdded(r.rechecked));
     else {
       setError(r.error);
       setErrors((r as { fieldErrors?: Errors }).fieldErrors ?? {});

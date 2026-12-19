@@ -3,7 +3,9 @@ import type { PageTitle } from '../atlassian/confluence';
 import type { ProjectChoice } from '../atlassian/jira';
 import type { EventKind, EventRecord } from '../data/events';
 import type { NewEvidence, StoredEvidenceEntry } from '../data/evidence';
-import type { LibraryEntry, RefKind, Verdict } from '../engine/types';
+import { bindClaim } from '../engine/bind';
+import type { Binding, LibraryEntry, RefKind, Verdict } from '../engine/types';
+import { claimFromRecord, sameBindings } from '../jobs/evidence';
 import { groupOf, verdictMeta } from '../engine/verdict';
 import type { VerdictGroup } from '../engine/verdict';
 import { buildCard, parseEvidence } from '../shared/panel';
@@ -28,6 +30,9 @@ export interface LedgerPorts {
     insertEvidence(e: NewEvidence, nowIso: string): Promise<string>;
     updateEvidence(id: string, e: NewEvidence, nowIso: string): Promise<boolean>;
     claimIdsByRef(kind: RefKind, id: string): Promise<string[]>;
+    listClaimsForRematch(): Promise<ClaimRecord[]>;
+    listBindingsFor(ids: string[]): Promise<Map<string, Binding[]>>;
+    replaceBindings(claimId: string, b: Binding[]): Promise<void>;
     listEvents(limit: number): Promise<EventRecord[]>;
     insertEvent(e: { at: string; kind: EventKind; claimId?: string | null; contentId?: string | null; detail?: Record<string, unknown> | null; actor?: string | null }): Promise<void>;
     loadSettings(): Promise<Settings>;
@@ -131,6 +136,30 @@ export async function libraryRows(ports: LedgerPorts): Promise<LibraryRow[]> {
 }
 
 // ---------- Evidence register ----------
+/**
+ * After a register edit, matches the register again for every claim where nobody picked the evidence, so a new
+ * entry reaches claims that had none. Claims with a user choice (including "None") or bound through the library
+ * (brief 9.3) keep their bindings, and Jira bindings are never touched. Returns the ids that changed.
+ */
+async function rematchRegister(ports: LedgerPorts): Promise<string[]> {
+  const [claims, register] = await Promise.all([ports.store.listClaimsForRematch(), ports.store.listEvidence()]);
+  const changed: string[] = [];
+  for (let i = 0; i < claims.length; i += 200) {
+    const chunk = claims.slice(i, i + 200);
+    const bindings = await ports.store.listBindingsFor(chunk.map((c) => c.id));
+    for (const c of chunk) {
+      const current = bindings.get(c.id) ?? [];
+      if (current.some((b) => b.source !== 'auto')) continue;
+      const matched = bindClaim(claimFromRecord(c), { register }).bindings.filter((b) => b.refKind === 'evidence');
+      const next = [...current.filter((b) => b.refKind !== 'evidence'), ...matched];
+      if (sameBindings(current, next)) continue;
+      await ports.store.replaceBindings(c.id, next);
+      changed.push(c.id);
+    }
+  }
+  return changed;
+}
+
 export async function saveRegisterEntry(ports: LedgerPorts, id: string | null, form: Partial<EvidenceForm>, actor: Actor): Promise<Result<{ id: string; rechecked: number }> | { ok: false; error: string; fieldErrors: Partial<Record<keyof EvidenceForm, string>> }> {
   const v = validateEvidence(form);
   if (!v.ok) return { ok: false, error: ledgerCopy.fixErrors, fieldErrors: v.errors };
@@ -143,10 +172,12 @@ export async function saveRegisterEntry(ports: LedgerPorts, id: string | null, f
     entryId = await ports.store.insertEvidence({ ...v.value, ownerAccountId: actor.accountId }, now);
   }
   await ports.store.insertEvent({ at: now, kind: 'evidence_changed', detail: { title: v.value.title, change: id ? 'updated' : 'added' }, actor: actor.accountId });
-  // The reverse index (brief 10.5): claims already bound to this entry are re-verified at once.
-  const bound = await ports.store.claimIdsByRef('evidence', entryId);
-  if (bound.length) await ports.reverify(bound, actor.accountId);
-  return { ok: true, id: entryId, rechecked: bound.length };
+  // Re-verify what the edit reaches: claims whose register match changed, and (reverse index, brief 10.5)
+  // claims already bound to this entry.
+  const rebound = await rematchRegister(ports);
+  const affected = uniq([...rebound, ...(await ports.store.claimIdsByRef('evidence', entryId))]);
+  if (affected.length) await ports.reverify(affected, actor.accountId);
+  return { ok: true, id: entryId, rechecked: affected.length };
 }
 
 // ---------- Activity ----------
