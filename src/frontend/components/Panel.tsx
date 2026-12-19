@@ -207,6 +207,7 @@ export const Panel = () => {
             {panel.check?.finishedAt ? (
               <Text>{panelCopy.headerLine(relativeTime(panel.now, panel.check.finishedAt), panel.check.mode ? panelCopy.modeLabel[panel.check.mode] : '', panel.regions.join(' + '))}</Text>
             ) : null}
+            {panel.recheckedAt ? <Text>{panelCopy.rechecked(relativeTime(panel.now, panel.recheckedAt))}</Text> : null}
             <Inline space="space.100">
               <Button onClick={reverify} isDisabled={busy !== null}>
                 {panelCopy.reverify}

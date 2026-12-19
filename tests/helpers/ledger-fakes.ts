@@ -2,12 +2,14 @@ import type { LedgerPorts } from '../../src/resolvers/ledgerFlows';
 import type { EventRecord } from '../../src/data/events';
 import type { StoredEvidenceEntry } from '../../src/data/evidence';
 import { makeFlow } from './flow-fakes';
+import type { TripwireJob } from '../../src/shared/tripwire';
 
 /** LedgerPorts over the same in-memory data as the panel fakes. */
 export function makeLedger(o: Parameters<typeof makeFlow>[0] & { oneEventLog?: boolean } = {}) {
   const flow = makeFlow(o);
   const { f, env, page } = flow;
   const saved: Array<Record<string, string>> = [];
+  const jobs: TripwireJob[] = [];
   const events: EventRecord[] = [];
   let entry = 0;
 
@@ -22,7 +24,9 @@ export function makeLedger(o: Parameters<typeof makeFlow>[0] & { oneEventLog?: b
 
   const ports: LedgerPorts = {
     now: () => env.now,
+    enqueueTripwires: async (j) => void jobs.push(...j),
     store: {
+      listTripwireClaimIds: async () => [...f.claims.keys()],
       listAtRisk: async () => [...f.claims.values()].filter((c) => c.verdict !== 'supported' && c.state !== 'fixed' && c.state !== 'dismissed').map((c) => ({ ...c })),
       getCheckOwners: async (ids) => new Map(ids.map((i) => [i, f.checks.get(i)?.ownerIds ?? null])),
       listLibrary: async () => f.env.library,
@@ -63,7 +67,7 @@ export function makeLedger(o: Parameters<typeof makeFlow>[0] & { oneEventLog?: b
     reverify: flow.ports.reverify,
   };
 
-  return { ...flow, ledger: ports, saved, events };
+  return { ...flow, ledger: ports, saved, events, jobs };
 }
 
 function toEntry(id: string, e: Parameters<LedgerPorts['store']['insertEvidence']>[0]) {

@@ -266,6 +266,7 @@ export const bylineCopy = {
 export const panelCopy = {
   modeLabel: { ai: 'AI check', basic: 'Basic check' },
   headerLine: (when: string | number, mode: string, regions: string) => `Checked ${when} · ${mode} · ${regions} rules`,
+  rechecked: (when: string | number) => `Last re-checked ${when}`,
   reverify: 'Re-verify',
   checkAgain: 'Check again',
   checkClaims: 'Check claims',
@@ -445,6 +446,10 @@ export const ledgerCopy = {
   // at risk
   atRiskIntro: 'Claims on your pages that are not supported or need attention. Open Check claims on a page to act on them.',
   atRiskEmpty: 'Nothing at risk on the pages you can see.',
+  runTripwires: 'Run tripwires now',
+  tripwiresStarted: (n: string | number) => `Re-checking ${plural(n, 'claim')} against release dates and evidence. Refresh in a few seconds.`,
+  tripwiresNothing: 'No claim depends on a release or on dated evidence yet.',
+  tripwiresFailed: "The tripwires couldn't be started. Try again.",
   colClaim: 'Claim',
   colVerdict: 'Result',
   colPage: 'Page',

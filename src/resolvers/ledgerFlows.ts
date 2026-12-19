@@ -11,6 +11,8 @@ import type { VerdictGroup } from '../engine/verdict';
 import { buildCard, parseEvidence } from '../shared/panel';
 import type { Visibility } from '../shared/panel';
 import type { ClaimRecord, ClaimState } from '../shared/records';
+import { sweepJobs } from '../shared/tripwire';
+import type { TripwireJob } from '../shared/tripwire';
 import type { SettingChange, Settings } from '../shared/settings';
 import { diffSettings, settingsToRows, validateSettings } from '../shared/settings';
 import { validateEvidence } from '../shared/evidenceForm';
@@ -23,6 +25,7 @@ export interface LedgerPorts {
   now(): string;
   store: {
     listAtRisk(limit: number): Promise<ClaimRecord[]>;
+    listTripwireClaimIds(): Promise<string[]>;
     getCheckOwners(ids: string[]): Promise<Map<string, string | null>>;
     listLibrary(): Promise<LibraryEntry[]>;
     listClaimsByLibraryIds(ids: string[]): Promise<ClaimRecord[]>;
@@ -46,6 +49,7 @@ export interface LedgerPorts {
     listAllProjects(): Promise<ProjectChoice[]>;
   };
   reverify(claimIds: string[], actor: string | null): Promise<unknown>;
+  enqueueTripwires(jobs: TripwireJob[]): Promise<void>;
 }
 
 const uniq = (x: string[]) => Array.from(new Set(x));
@@ -101,6 +105,13 @@ export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; n
   });
   rows.sort((a, b) => RANK[a.group] - RANK[b.group] || b.changedAt.localeCompare(a.changedAt) || a.id.localeCompare(b.id));
   return { rows, now: ports.now() };
+}
+
+/** "Run tripwires now": the hourly job's work, on demand. The re-check itself runs on the queue (asApp). */
+export async function runTripwires(ports: LedgerPorts, actor: Actor): Promise<{ claims: number }> {
+  const ids = await ports.store.listTripwireClaimIds();
+  await ports.enqueueTripwires(sweepJobs(ids, 'manual', actor.accountId));
+  return { claims: ids.length };
 }
 
 // ---------- Library ----------

@@ -154,6 +154,8 @@ export interface PanelDTO {
   pageId: string;
   pageTitle: string;
   check: { id: string; status: CheckRecord['status']; mode: 'ai' | 'basic' | null; startedAt: string; finishedAt: string | null } | null;
+  /** When claims were last re-checked after the check itself (brief 6.6), else null. */
+  recheckedAt: string | null;
   basicReason: 'cap' | 'llm' | null;
   cap: number | null;
   truncatedAt: number | null;
@@ -179,10 +181,13 @@ export function buildPanel(input: {
 }): PanelDTO {
   const { active, resolved } = splitResolved(input.cards);
   const c = input.check;
+  const latest = input.cards.map((card) => card.checkedAt).sort().at(-1) ?? null;
+  const recheckedAt = c?.finishedAt && latest && Date.parse(latest) > Date.parse(c.finishedAt) ? latest : null;
   return {
     pageId: input.pageId,
     pageTitle: input.pageTitle,
     check: c ? { id: c.id, status: c.status, mode: c.mode, startedAt: c.startedAt, finishedAt: c.finishedAt } : null,
+    recheckedAt,
     basicReason: input.detail?.basicReason ?? null,
     cap: input.detail?.cap ?? null,
     truncatedAt: input.detail?.truncatedAt ?? null,

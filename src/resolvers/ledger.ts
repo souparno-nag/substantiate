@@ -4,12 +4,13 @@ import * as jira from '../atlassian/jira';
 import { ledgerCopy, sampleCopy } from '../copy/strings';
 import { getCheckOwners } from '../data/checks';
 import { claimIdsByRef, listBindingsFor, replaceBindings } from '../data/bindings';
-import { listAtRisk, listByLibraryIds, listClaimsForRematch } from '../data/claims';
+import { listAtRisk, listByLibraryIds, listClaimsForRematch, listTripwireClaimIds } from '../data/claims';
 import { listEvidence, updateEvidence } from '../data/evidence';
 import { insertEvent, listEvents } from '../data/events';
 import { listLibrary } from '../data/library';
 import { loadSettings, saveSettings } from '../data/settings';
 import { realDeps } from '../jobs/wiring';
+import { enqueueTripwires } from '../jobs/queue';
 import { reverifyClaims } from '../jobs/reverify';
 import { describeError } from '../shared/errors';
 import * as ledger from './ledgerFlows';
@@ -43,6 +44,7 @@ export function portsFor(): LedgerPorts {
     now: () => new Date().toISOString(),
     store: {
       listAtRisk,
+      listTripwireClaimIds: () => listTripwireClaimIds(),
       getCheckOwners,
       listLibrary,
       listClaimsByLibraryIds: listByLibraryIds,
@@ -62,6 +64,7 @@ export function portsFor(): LedgerPorts {
     confluence: { getPageTitles: confluence.getPageTitles },
     jira: { visibleIssueIds: jira.visibleIssueIds, visibleProjectKeys: jira.visibleProjectKeys, listAllProjects: jira.listAllProjects },
     reverify: (ids, actor) => reverifyClaims(deps, ids, new Date().toISOString(), actor, 'evidence'),
+    enqueueTripwires,
   };
 }
 
@@ -87,6 +90,9 @@ async function logSampleSettings(before: Settings, context: unknown): Promise<vo
 
 export function defineLedger(resolver: Resolver): void {
   resolver.define('ledgerAtRisk', () => guarded('ledgerAtRisk', async () => ({ ok: true as const, ...(await ledger.atRisk(portsFor())) })));
+  resolver.define('runTripwires', ({ context }) =>
+    guarded('runTripwires', async () => ({ ok: true as const, ...(await ledger.runTripwires(portsFor(), actorOf(context))) })),
+  );
   resolver.define('ledgerLibrary', () => guarded('ledgerLibrary', async () => ({ ok: true as const, rows: await ledger.libraryRows(portsFor()) })));
   resolver.define('ledgerEvidence', () => guarded('ledgerEvidence', async () => ({ ok: true as const, entries: await listEvidence() })));
   resolver.define('saveRegisterEntry', ({ payload, context }) => {

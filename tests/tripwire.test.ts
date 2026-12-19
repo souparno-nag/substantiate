@@ -4,6 +4,8 @@ import { runPipeline } from './helpers/pipeline';
 import { doneEvent, makeTripwire, moveEvent, OWNER } from './helpers/tripwire-fakes';
 import { panelCopy } from '../src/copy/strings';
 import * as flows from '../src/resolvers/flows';
+import * as ledger from '../src/resolvers/ledgerFlows';
+import { makeLedger } from './helpers/ledger-fakes';
 
 // Brief 7.3 flows 2 and 3, 10.5. The expected verdicts are the golden "moved" and "released" states of 20.4.
 
@@ -215,5 +217,34 @@ describe('pinned comments', () => {
     t.f.setState('moved');
     await t.jira(moveEvent, at(0));
     expect(t.f.byText(TIMING).inlineCommentId).toBeNull();
+  });
+});
+
+describe('Run tripwires now (ledger)', () => {
+  it('queues the sweep in the name of whoever clicked', async () => {
+    const t = makeLedger();
+    await t.checked();
+    expect(await ledger.runTripwires(t.ledger, { accountId: 'u9' })).toEqual({ claims: 7 });
+    expect(t.jobs).toEqual([{ kind: 'claims', claimIds: [...t.f.claims.keys()], trigger: 'manual', actor: 'u9' }, { kind: 'notices' }]);
+  });
+
+  it('shows in Activity who ran it, and words the footer comment', async () => {
+    const t = await checked();
+    t.f.setState('moved');
+    await t.run({ kind: 'claims', claimIds: [...t.f.claims.keys()], trigger: 'manual', actor: 'u9' }, at(0));
+    expect(t.events[0]).toMatchObject({ kind: 'verdict_changed', actor: 'u9', detail: { trigger: 'manual' } });
+    expect(t.footers[0].adf).toContain('someone ran the tripwires');
+    expect(ledger.eventText(t.events.at(-1)!)).toBe('Footer comment posted: 1 claim changed');
+  });
+});
+
+describe('the panel says when a background re-check last ran (brief 6.6)', () => {
+  it('only once something was re-checked after the check', async () => {
+    const t = await checked();
+    const before = await flows.loadPanel(t.ports, '100');
+    expect(before.ok && before.panel.recheckedAt).toBeNull();
+    await t.hourly(at(2));
+    const after = await flows.loadPanel(t.ports, '100');
+    expect(after.ok && after.panel.recheckedAt).toBe(at(2));
   });
 });

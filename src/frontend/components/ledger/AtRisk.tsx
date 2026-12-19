@@ -1,15 +1,25 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Button, DynamicTable, Inline, Link, SectionMessage, Spinner, Stack, Tag, Text, User } from '@forge/react';
 import { ledgerCopy, panelCopy } from '../../../copy/strings';
 import type { AtRiskRow } from '../../../resolvers/ledgerFlows';
 import { shortClaim } from '../../../shared/panel';
 import { relativeTime } from '../../../shared/time';
+import { call } from '../../api';
 import { VerdictLozenge } from '../VerdictLozenge';
 import { useLoad } from './useLoad';
 
 /** At risk (brief 11.5): Not supported and Need attention claims across pages. */
 export const AtRisk = () => {
   const { data, error, reload } = useLoad<{ rows: AtRiskRow[]; now: string }>('ledgerAtRisk');
+  const [running, setRunning] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const run = async () => {
+    setRunning(true);
+    const r = await call<{ claims: number }>('runTripwires');
+    setNotice(r.ok ? { ok: true, text: r.claims ? ledgerCopy.tripwiresStarted(r.claims) : ledgerCopy.tripwiresNothing } : { ok: false, text: ledgerCopy.tripwiresFailed });
+    setRunning(false);
+  };
   if (error) return <SectionMessage appearance="error">{error}</SectionMessage>;
   if (!data) return <Spinner label={ledgerCopy.loading} />;
 
@@ -46,9 +56,13 @@ export const AtRisk = () => {
   return (
     <Stack space="space.200">
       <Text>{ledgerCopy.atRiskIntro}</Text>
-      <Inline>
+      <Inline space="space.100">
+        <Button appearance="primary" onClick={run} isDisabled={running}>
+          {ledgerCopy.runTripwires}
+        </Button>
         <Button onClick={reload}>{ledgerCopy.refresh}</Button>
       </Inline>
+      {notice ? <SectionMessage appearance={notice.ok ? 'success' : 'error'}>{notice.text}</SectionMessage> : null}
       {rows.length ? <DynamicTable head={head} rows={rows} rowsPerPage={20} /> : <Text>{ledgerCopy.atRiskEmpty}</Text>}
       <Text>{ledgerCopy.footer}</Text>
     </Stack>
