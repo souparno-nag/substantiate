@@ -11,6 +11,7 @@ import { listLibrary } from '../data/library';
 import { loadSettings, saveSettings } from '../data/settings';
 import { realDeps } from '../jobs/wiring';
 import { reverifyClaims } from '../jobs/reverify';
+import { describeError } from '../shared/errors';
 import * as ledger from './ledgerFlows';
 import type { LedgerPorts } from './ledgerFlows';
 import type { EvidenceForm } from '../shared/evidenceForm';
@@ -68,7 +69,7 @@ async function guarded<T>(name: string, f: () => Promise<T>): Promise<T | { ok: 
   try {
     return await f();
   } catch (e) {
-    console.error(name, 'failed', e instanceof Error ? e.name : 'error');
+    console.error(name, 'failed', describeError(e));
     return { ok: false, error: ledgerCopy.loadFailed };
   }
 }
@@ -79,7 +80,7 @@ async function logSampleSettings(before: Settings, context: unknown): Promise<vo
   try {
     await ledger.logSettingsChange(portsFor(), before, await loadSettings(), actorOf(context));
   } catch (e) {
-    console.error('logSampleSettings failed', e instanceof Error ? e.name : 'error');
+    console.error('logSampleSettings failed', describeError(e));
   }
 }
 

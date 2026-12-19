@@ -13,6 +13,7 @@ import { loadSettings } from '../data/settings';
 import { realDeps } from '../jobs/wiring';
 import { reverifyClaims } from '../jobs/reverify';
 import { panelCopy } from '../copy/strings';
+import { describeError } from '../shared/errors';
 import * as flows from './flows';
 import type { FlowPorts } from './flows';
 
@@ -74,7 +75,7 @@ async function guarded<T>(name: string, f: () => Promise<T>): Promise<T | { ok: 
   try {
     return await f();
   } catch (e) {
-    console.error(name, 'failed', e instanceof Error ? e.name : 'error');
+    console.error(name, 'failed', describeError(e));
     return { ok: false, error: panelCopy.actionFailed };
   }
 }

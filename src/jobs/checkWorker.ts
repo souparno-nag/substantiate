@@ -4,6 +4,7 @@ import { claimHash } from '../engine/hash';
 import { reconcileClaims } from '../engine/reconcile';
 import { verify } from '../engine/verify';
 import type { Binding, Bundle, Claim, JiraItem } from '../engine/types';
+import { describeError } from '../shared/errors';
 import { annotateLines, packEvidence } from '../shared/panel';
 import type { CheckDoneDetail, ClaimRecord, StoredFlat } from '../shared/records';
 import { buildCtx, buildPool, refreshAutoVersionBindings } from './evidence';
@@ -118,7 +119,7 @@ export async function runCheck(deps: Deps, checkId: string, nowIso: string): Pro
     return { status: 'done', claims: saved };
   } catch (e) {
     // Ids and a short reason only: never page text (brief 6.10).
-    console.error('check failed', checkId, e instanceof Error ? e.name : 'error');
+    console.error('check failed', checkId, describeError(e));
     await store.finishCheck(checkId, { status: 'failed', mode: null, error: 'The check did not finish.', model: null, tokensIn: null, tokensOut: null, finishedAt: nowIso });
     return { status: 'failed' };
   }
