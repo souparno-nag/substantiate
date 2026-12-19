@@ -26,6 +26,10 @@ export const Diagnostics = () => {
 
   return (
     <Stack space="space.300">
+      <Heading size="small">{diag.events}</Heading>
+      <Button onClick={run('ev', 'diagEvents')}>{diag.events}</Button>
+      <Result value={out.ev} />
+
       <Heading size="medium">{diag.pageId}</Heading>
       <Textfield name="pageId" value={pageId} onChange={(e) => setPageId(e.target.value)} />
 

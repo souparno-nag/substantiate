@@ -5,6 +5,9 @@ import { Queue } from '@forge/events';
 import { createInlineComment } from '../atlassian/confluence';
 import { reportClaimsSpike } from '../atlassian/llm';
 import * as twg from '../atlassian/twg';
+import { countEventsByKind } from '../data/events';
+import { portsFor } from '../resolvers/ledger';
+import { eventDiagnostics } from '../resolvers/ledgerFlows';
 import { listMigrations, upsertSetting, getSetting } from '../data/db';
 import { diag, sampleParagraph } from '../copy/strings';
 
@@ -32,6 +35,11 @@ export function defineDiagnostics(resolver: Resolver): void {
     guard();
     const jobId = await new Queue({ key: 'migrate' }).push({ body: { reason: 'diagnostics' } });
     return { queued: true, jobId };
+  });
+
+  resolver.define('diagEvents', async () => {
+    guard();
+    return eventDiagnostics(portsFor(), countEventsByKind);
   });
 
   resolver.define('diagMigrationStatus', async () => {

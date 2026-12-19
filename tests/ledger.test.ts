@@ -299,3 +299,20 @@ describe('adding or removing an entry shows in Activity, with the verdicts it ch
     expect(t.events.filter((e) => e.kind === 'evidence_changed')).toEqual([]);
   });
 });
+
+describe('Events by kind (diagnostics): stored versus listed', () => {
+  it('counts what is stored and says whether Activity lists each of the last five', async () => {
+    const t = await checked();
+    for (const [i, title] of ['a', 'b', 'c', 'd', 'e'].entries()) {
+      await t.ledger.store.insertEvent({ at: `2026-12-20T09:0${i}:00.000Z`, kind: 'evidence_changed', detail: { title, change: 'added' }, actor: 'u' });
+    }
+    await t.ledger.store.insertEvent({ at: '2026-12-20T09:09:00.000Z', kind: 'comment_posted', contentId: '999', detail: { claim: 'secret page text' }, actor: 'u' });
+    const out = await ledger.eventDiagnostics(t.ledger, async () => [{ kind: 'evidence_changed', total: 5, siteWide: 5 }]);
+    expect(out.stored).toEqual([{ kind: 'evidence_changed', total: 5, siteWide: 5 }]);
+    expect(out.activityRows).toBe(5);
+    expect(out.last).toHaveLength(5);
+    expect(out.last[0]).toEqual({ at: '2026-12-20T09:09:00.000Z', kind: 'comment_posted', page: '999', change: null, listedByActivity: false });
+    expect(out.last[1]).toEqual({ at: '2026-12-20T09:04:00.000Z', kind: 'evidence_changed', page: null, change: 'added', listedByActivity: true });
+    expect(JSON.stringify(out)).not.toContain('secret page text');
+  });
+});

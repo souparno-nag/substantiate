@@ -18,6 +18,7 @@ export const diag = {
   run: 'Run',
   migrationStatus: 'Migration status',
   runMigrations: 'Run migrations',
+  events: 'Events by kind',
   insertSelect: 'Insert and select a row',
   echo: 'Run echo query',
   owners: 'Run page owners query',

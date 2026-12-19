@@ -37,7 +37,7 @@ export interface RemoveSampleResponse {
 
 const settingsPort: SettingsPort = { get: getSetting, set: upsertSetting, clear: deleteSetting };
 
-function portsFor(): LedgerPorts {
+export function portsFor(): LedgerPorts {
   const deps = realDeps();
   return {
     now: () => new Date().toISOString(),

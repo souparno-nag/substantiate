@@ -262,6 +262,23 @@ export async function activityRows(ports: LedgerPorts): Promise<{ rows: Activity
   return { rows, now: ports.now() };
 }
 
+// ---------- Diagnostics ----------
+export interface EventDiagnostics {
+  stored: Array<{ kind: string; total: number; siteWide: number }>;
+  activityRows: number;
+  /** The newest five stored events. No claim text: only what tells "not stored" from "stored but not listed". */
+  last: Array<{ at: string; kind: string; page: string | null; change: string | null; listedByActivity: boolean }>;
+}
+export async function eventDiagnostics(ports: LedgerPorts, countByKind: () => Promise<EventDiagnostics['stored']>): Promise<EventDiagnostics> {
+  const [stored, newest, activity] = await Promise.all([countByKind(), ports.store.listEvents(5), activityRows(ports)]);
+  const listed = new Set(activity.rows.map((r) => r.id));
+  return {
+    stored,
+    activityRows: activity.rows.length,
+    last: newest.slice(0, 5).map((e) => ({ at: e.at, kind: e.kind, page: e.contentId, change: str(e.detail?.change) || null, listedByActivity: listed.has(e.id) })),
+  };
+}
+
 // ---------- Settings ----------
 export async function settingsView(ports: LedgerPorts): Promise<{ settings: Settings; projects: ProjectChoice[] }> {
   const [settings, projects] = await Promise.all([ports.store.loadSettings(), ports.jira.listAllProjects().catch(() => [])]);
