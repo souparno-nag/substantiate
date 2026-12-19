@@ -149,6 +149,11 @@ modules:
       function: fn-on-issue-updated
       events:
         - avi:jira:updated:issue
+        - avi:jira:released:version
+        - avi:jira:unreleased:version
+        - avi:jira:updated:version
+      filter:
+        ignoreSelf: true
     - key: on-page-updated
       function: fn-on-page-updated
       events:
