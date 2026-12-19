@@ -58,16 +58,18 @@ export async function deleteEvidenceById(id: string): Promise<boolean> {
   return (await exec('DELETE FROM evidence WHERE id = ?', [id])) !== 0;
 }
 
-export async function listEvidence(): Promise<RegisterEntry[]> {
+export type StoredEvidenceEntry = RegisterEntry & { confluencePageId: string | null };
+
+export async function listEvidence(): Promise<StoredEvidenceEntry[]> {
   return (await query<Record<string, unknown>>('SELECT * FROM evidence ORDER BY updated_at DESC LIMIT 500', [])).map(evidenceFromRow);
 }
 
-export async function getEvidenceByIds(ids: string[]): Promise<RegisterEntry[]> {
+export async function getEvidenceByIds(ids: string[]): Promise<StoredEvidenceEntry[]> {
   if (!ids.length) return [];
   return (await query<Record<string, unknown>>(`SELECT * FROM evidence WHERE id IN (${placeholders(ids.length)})`, ids)).map(evidenceFromRow);
 }
 
-export async function getEvidence(id: string): Promise<RegisterEntry | null> {
+export async function getEvidence(id: string): Promise<StoredEvidenceEntry | null> {
   return (await getEvidenceByIds([id]))[0] ?? null;
 }
 

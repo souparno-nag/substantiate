@@ -64,7 +64,7 @@ export function checkFromRow(r: Row): CheckRecord {
   };
 }
 
-export function evidenceFromRow(r: Row): RegisterEntry {
+export function evidenceFromRow(r: Row): RegisterEntry & { confluencePageId: string | null } {
   return {
     id: String(r.id),
     kind: String(r.kind) as EvidenceKind,
@@ -80,6 +80,7 @@ export function evidenceFromRow(r: Row): RegisterEntry {
     validUntil: dateOnly(r.valid_until),
     flags: (s(r.flags) ?? '').split(',').map((f) => f.trim()).filter(Boolean),
     sourceUrl: s(r.source_url),
+    confluencePageId: s(r.confluence_page_id),
   };
 }
 
