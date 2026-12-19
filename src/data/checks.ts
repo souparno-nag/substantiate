@@ -1,6 +1,7 @@
 import type { CheckRecord } from '../shared/records';
 import { toDb } from '../shared/time';
 import { checkFromRow } from './mappers';
+import { placeholders } from './guard';
 import { exec, query } from './sql';
 
 export async function insertCheck(c: Pick<CheckRecord, 'id' | 'contentId' | 'contentKind' | 'contentVersion' | 'flatJson' | 'requestedBy' | 'ownerIds' | 'startedAt'>): Promise<void> {
@@ -55,4 +56,13 @@ export async function setCheckVersion(id: string, version: number): Promise<void
 export async function countAiChecksSince(sinceIso: string): Promise<number> {
   const rows = await query<{ n: number | string }>("SELECT COUNT(*) AS n FROM checks WHERE mode = 'ai' AND started_at >= ?", [toDb(sinceIso)]);
   return Number(rows[0]?.n ?? 0);
+}
+
+/** The stored owner ids for these checks (the ledger's Owner column). */
+export async function getCheckOwners(ids: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  if (!ids.length) return out;
+  const rows = await query<{ id: string; owner_ids: string | null }>(`SELECT id, owner_ids FROM checks WHERE id IN (${placeholders(ids.length)})`, ids);
+  for (const r of rows) out.set(r.id, r.owner_ids);
+  return out;
 }

@@ -86,3 +86,8 @@ export async function listAtRisk(limit: number): Promise<ClaimRecord[]> {
     )
   ).map(claimFromRow);
 }
+
+export async function listByLibraryIds(ids: string[]): Promise<ClaimRecord[]> {
+  if (!ids.length) return [];
+  return (await query<Record<string, unknown>>(`SELECT * FROM claims WHERE library_id IN (${placeholders(ids.length)})`, ids)).map(claimFromRow);
+}

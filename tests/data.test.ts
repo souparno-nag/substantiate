@@ -59,6 +59,8 @@ describe('data layer statements (parameter counts are checked by the guard)', ()
     await checks.markRunning('k');
     await checks.finishCheck('k', { status: 'done', mode: 'ai', error: null, model: 'm', tokensIn: 1, tokensOut: 2, finishedAt: NOW });
     await checks.setCheckVersion('k', 4);
+    await checks.getCheckOwners(['a', 'b']);
+    expect((await checks.getCheckOwners([])).size).toBe(0);
     canned = [{ n: '3' }];
     expect(await checks.countAiChecksSince(NOW)).toBe(3);
     expect(calls.find((c) => c.statement.startsWith('UPDATE checks SET status = ?, mode'))!.statement).toContain('flat_json = NULL');
@@ -78,6 +80,8 @@ describe('data layer statements (parameter counts are checked by the guard)', ()
     await claims.deleteClaims(['a', 'b', 'c']);
     await claims.deleteClaims([]);
     await claims.listAtRisk(50);
+    await claims.listByLibraryIds(['l1']);
+    expect(await claims.listByLibraryIds([])).toEqual([]);
     expect(calls.some((c) => c.statement.includes('SELECT * FROM claims WHERE id IN (?, ?)'))).toBe(true);
   });
   it('refreshing a claim never overwrites its state, legal key or pinned comment', async () => {
