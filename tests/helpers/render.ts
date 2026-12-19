@@ -12,7 +12,10 @@ export interface ForgeNode {
 
 // @forge/bridge takes hold of the bridge when it is first imported, so there is one stand-in for the whole file
 // and each render points it at its own answers and document.
-let current: { resolvers: Record<string, unknown>; doc: ForgeNode | null } = { resolvers: {}, doc: null };
+let current: { resolvers: Record<string, unknown>; doc: ForgeNode | null; live: ForgeNode | null; invoked: string[] } = { resolvers: {}, doc: null, live: null, invoked: [] };
+
+/** The resolvers the last render has called, in order. */
+export const invoked = (): string[] => [...current.invoked];
 
 function installBridge(): void {
   const g = globalThis as { __bridge?: unknown; self?: unknown; window?: unknown };
@@ -21,21 +24,43 @@ function installBridge(): void {
   g.window = globalThis;
   g.__bridge ??= {
     callBridge: async (command: string, data: { forgeDoc?: ForgeNode; functionKey?: string }) => {
-      if (command === 'reconcile') current.doc = JSON.parse(JSON.stringify(data.forgeDoc)) as ForgeNode;
-      if (command === 'invoke') return current.resolvers[data.functionKey!];
+      if (command === 'reconcile') {
+        current.live = data.forgeDoc!; // keeps the event handlers, so a test can use them
+        current.doc = JSON.parse(JSON.stringify(data.forgeDoc)) as ForgeNode;
+      }
+      if (command === 'getContext') return { environmentType: 'DEVELOPMENT' };
+      if (command === 'invoke') {
+        current.invoked.push(data.functionKey!);
+        return current.resolvers[data.functionKey!];
+      }
       return undefined;
     },
   };
 }
 
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
+};
+
+/** Calls a handler on the first element of this type, as a click or tab change would, then waits for the result. */
+export async function fire(type: string, handler: string, ...args: unknown[]): Promise<void> {
+  let found: ((...a: unknown[]) => unknown) | null = null;
+  walk(current.live, (n) => {
+    if (!found && n.type === type && typeof n.props?.[handler] === 'function') found = n.props[handler] as (...a: unknown[]) => unknown;
+  });
+  if (!found) throw new Error(`no ${type} with ${handler}`);
+  (found as (...a: unknown[]) => unknown)(...args);
+  await settle();
+}
+
 export async function renderForge(load: () => Promise<React.ComponentType>, resolvers: Record<string, unknown>): Promise<ForgeNode> {
   installBridge();
-  current = { resolvers, doc: null };
+  current = { resolvers, doc: null, live: null, invoked: [] };
   const Component = await load();
   const { default: ForgeReconciler } = await import('@forge/react');
   // @forge/react carries its own React type definitions, which don't unify with the root ones.
   ForgeReconciler.render(React.createElement(Component) as unknown as Parameters<typeof ForgeReconciler.render>[0]);
-  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
+  await settle();
   if (!current.doc) throw new Error('nothing was rendered');
   return current.doc;
 }
