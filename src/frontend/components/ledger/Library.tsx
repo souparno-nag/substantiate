@@ -36,7 +36,7 @@ export const Library = () => {
       { key: 'type', content: <Text>{r.typeLabel}</Text> },
       { key: 'evidence', content: <Text>{r.evidence}</Text> },
       { key: 'by', content: r.approvedBy ? <User accountId={r.approvedBy} /> : <Text>{ledgerCopy.unknownOwner}</Text> },
-      { key: 'at', content: <Text>{r.approvedAt ? fmtDate(r.approvedAt.slice(0, 10)) : ''}</Text> },
+      { key: 'at', content: <Text>{r.approvedAt ? fmtDate(r.approvedAt.slice(0, 10)) : ledgerCopy.blank}</Text> },
       { key: 'status', content: <Lozenge appearance={STATUS[r.status].appearance}>{STATUS[r.status].text}</Lozenge> },
     ],
   }));

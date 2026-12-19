@@ -38,8 +38,8 @@ export const Evidence = () => {
       { key: 'title', content: <Text>{e.title}</Text> },
       { key: 'kind', content: <Text>{ledgerCopy.kinds[e.kind]}</Text> },
       { key: 'type', content: <Text>{claimTypeLabels[e.claimType]}</Text> },
-      { key: 'value', content: <Text>{value(e)}</Text> },
-      { key: 'dates', content: <Text>{dates(e)}</Text> },
+      { key: 'value', content: <Text>{value(e) || ledgerCopy.blank}</Text> },
+      { key: 'dates', content: <Text>{dates(e) || ledgerCopy.blank}</Text> },
       {
         key: 'link',
         content: e.sourceUrl ? (
@@ -47,7 +47,7 @@ export const Evidence = () => {
             {ledgerCopy.openLink}
           </Link>
         ) : (
-          <Text>{e.confluencePageId ?? ''}</Text>
+          <Text>{e.confluencePageId || ledgerCopy.blank}</Text>
         ),
       },
       {

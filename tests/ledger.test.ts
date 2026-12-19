@@ -54,7 +54,7 @@ describe('Library', () => {
     t.f.byText(TEAMS).libraryId = 'bad';
     const rows = await ledger.libraryRows(t.ledger);
     expect(rows.map((r) => [r.id, r.status])).toEqual([['ok', 'supported'], ['bad', 'changed'], ['idle', 'unused'], ['old', 'retired']]);
-    expect(rows[1].evidence).toBe('Active customer teams, 1 Jira item(s)');
+    expect(rows[1].evidence).toBe('Active customer teams, 1 Jira item');
     expect(rows[0].evidence).toBe('Nothing on file');
   });
 });
@@ -170,7 +170,7 @@ describe('Activity', () => {
     await t.ledger.store.insertEvent({ at: '2026-12-20T09:02:00.000Z', kind: 'verdict_changed', contentId: '100', detail: { claim: 'X', from: 'supported', to: 'contradicted' }, actor: 'app' });
     await t.ledger.store.insertEvent({ at: '2026-12-20T09:03:00.000Z', kind: 'evidence_changed', detail: { title: 'T', change: 'added' }, actor: 'user-1' });
     const all = (await ledger.activityRows(t.ledger)).rows;
-    expect(all.map((r) => r.text)).toEqual(['Register entry added: T', "'X': Supported → Contradicted by evidence", 'Page checked: 7 claim(s), AI check']);
+    expect(all.map((r) => r.text)).toEqual(['Register entry added: T', "'X': Supported → Contradicted by evidence", 'Page checked: 7 claims, AI check']);
     expect(all[1].actor).toBeNull();
     expect(all[2]).toMatchObject({ actor: 'user-1', page: { title: 'Acme Notes launch copy (sample)' } });
     t.env.pageVisible = false;

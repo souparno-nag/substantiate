@@ -1,4 +1,8 @@
 // All user-facing strings live here (diagnostics labels from M0, engine copy from M1).
+
+/** "1 claim", "7 claims". */
+const plural = (n: string | number, one: string): string => `${n} ${Number(n) === 1 ? one : `${one}s`}`;
+
 export const diag = {
   tab: 'Diagnostics',
   notAllowed: 'Diagnostics are disabled in production.',
@@ -186,8 +190,8 @@ export const sampleCopy = {
   removeFailedNote: 'Some items could not be deleted, so the sample record was kept. Fix the cause (permissions are the usual one) and click Remove sample again.',
   noSpaces: 'No Confluence spaces found. Create a space first.',
   doneTitle: 'Sample loaded',
-  doneSummary: (created: string | number, reused: string | number) => `${created} item(s) created, ${reused} already there.`,
-  removedSummary: (deleted: string | number, gone: string | number) => `${deleted} item(s) deleted, ${gone} already gone.`,
+  doneSummary: (created: string | number, reused: string | number) => `${plural(created, 'item')} created, ${reused} already there.`,
+  removedSummary: (deleted: string | number, gone: string | number) => `${plural(deleted, 'item')} deleted, ${gone} already gone.`,
   loadFailedBody: 'Reload the page and try again.',
   createdTag: 'Created',
   reusedTag: 'Already existed',
@@ -242,7 +246,7 @@ export const timeCopy = {
   justNow: 'just now',
   minutesAgo: (n: string | number) => `${n} min ago`,
   hoursAgo: (n: string | number) => `${n} h ago`,
-  daysAgo: (n: string | number) => `${n} days ago`,
+  daysAgo: (n: string | number) => `${plural(n, 'day')} ago`,
 } as const;
 
 export const bylineCopy = {
@@ -270,7 +274,7 @@ export const panelCopy = {
   progressFinding: 'Finding claims…',
   progressChecking: 'Checking evidence…',
   noClaims: "No checkable claims found. Opinions and vague praise aren't checked.",
-  capReached: (cap: string | number) => `The daily limit of ${cap} AI checks was reached, so this was a basic check.`,
+  capReached: (cap: string | number) => `The daily limit of ${plural(cap, 'AI check')} was reached, so this was a basic check.`,
   llmUnavailable: 'AI extraction was unavailable, so this was a basic check.',
   pageChanged: 'This page changed after the last check. Check again to see current results.',
   failedTitle: "The check didn't finish",
@@ -428,6 +432,9 @@ export const ledgerCopy = {
   colChanged: 'Changed',
   colEvidence: 'Evidence',
   noEvidenceShort: 'Nothing on file',
+  // UI Kit's Text needs content: these stand in for a table cell with nothing to show.
+  blank: '—',
+  siteWide: 'Whole site',
   unknownOwner: 'Unknown',
   // library
   libraryIntro: 'Wording legal has approved, and whether its evidence still supports it.',
@@ -441,7 +448,7 @@ export const ledgerCopy = {
   statusChanged: 'Evidence changed',
   statusUnused: 'Not used on a page yet',
   statusRetired: 'Retired',
-  jiraRefs: (n: string | number) => `${n} Jira item(s)`,
+  jiraRefs: (n: string | number) => plural(n, 'Jira item'),
   // evidence register
   evidenceIntro: 'The evidence register: certificates, counts, benchmarks and notes that claims are checked against.',
   evidenceEmpty: 'The register is empty. Add an entry, or load the sample launch in Settings.',
@@ -461,8 +468,8 @@ export const ledgerCopy = {
   save: 'Save',
   saving: 'Saving…',
   cancel: 'Cancel',
-  savedAdded: (n: string | number) => `Entry added. ${n} claim(s) re-verified.`,
-  savedUpdated: (n: string | number) => `Entry saved. ${n} claim(s) re-verified.`,
+  savedAdded: (n: string | number) => `Entry added. ${plural(n, 'claim')} re-verified.`,
+  savedUpdated: (n: string | number) => `Entry saved. ${plural(n, 'claim')} re-verified.`,
   saveFailed: "The entry couldn't be saved.",
   notFound: 'That entry no longer exists.',
   fields: {
@@ -502,7 +509,7 @@ export const ledgerCopy = {
   colWho: 'Who',
   app: 'Substantiate',
   events: {
-    check_done: (n: string | number, mode: string) => `Page checked: ${n} claim(s), ${mode}`,
+    check_done: (n: string | number, mode: string) => `Page checked: ${plural(n, 'claim')}, ${mode}`,
     verdict_changed: (claim: string | number, from: string, to: string) => `'${claim}': ${from} → ${to}`,
     evidence_added: (title: string | number) => `Register entry added: ${title}`,
     evidence_updated: (title: string | number) => `Register entry changed: ${title}`,

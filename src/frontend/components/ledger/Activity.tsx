@@ -25,7 +25,7 @@ export const Activity = () => {
     cells: [
       { key: 'when', content: <Text>{`${fmtDate(r.at.slice(0, 10))} · ${relativeTime(data.now, r.at)}`}</Text> },
       { key: 'what', content: <Text>{r.text}</Text> },
-      { key: 'page', content: r.page ? r.page.url ? <Link href={r.page.url}>{r.page.title}</Link> : <Text>{r.page.title}</Text> : <Text>{''}</Text> },
+      { key: 'page', content: r.page ? r.page.url ? <Link href={r.page.url}>{r.page.title}</Link> : <Text>{r.page.title}</Text> : <Text>{ledgerCopy.siteWide}</Text> },
       { key: 'who', content: r.actor ? <User accountId={r.actor} /> : <Text>{ledgerCopy.app}</Text> },
     ],
   }));
