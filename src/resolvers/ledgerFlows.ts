@@ -241,7 +241,7 @@ export function eventText(e: Pick<EventRecord, 'kind' | 'detail'>): string {
     case 'rewrite_applied':
       return t.rewrite_applied(claim, str(d.rewrite));
     case 'comment_posted':
-      return t.comment_posted(claim);
+      return d.footer === true ? t.footer_posted(Number(d.claims ?? 0)) : t.comment_posted(claim);
     case 'settings_changed':
       return t.settings_changed((Array.isArray(d.changes) ? (d.changes as SettingChange[]) : []).map(changeText).join('; '));
     default:

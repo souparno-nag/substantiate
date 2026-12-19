@@ -27,7 +27,11 @@ export function makeFakes(opts: { state?: State; settings?: Record<string, strin
   const claims = new Map<string, ClaimRecord>();
   const bindings = new Map<string, Binding[]>();
   const calls: Calls = { updateVerdict: 0, refreshClaim: 0, insertClaim: 0, llm: 0, events: [], finish: [] };
-  const env = { register: acmeState('initial').register as RegisterEntry[], library: opts.library ?? ([] as LibraryEntry[]), aiChecksToday: opts.aiChecksToday ?? 0, settings: { ...(opts.settings ?? {}) } };
+  const env = {
+    register: acmeState('initial').register as RegisterEntry[], library: opts.library ?? ([] as LibraryEntry[]), aiChecksToday: opts.aiChecksToday ?? 0, settings: { ...(opts.settings ?? {}) },
+    /** Edits made in Jira's release page, by version id (a new date, a release). */
+    versionPatch: {} as Record<string, Partial<JiraVersion>>,
+  };
   let n = 0;
 
   const store: Store = {
@@ -63,7 +67,10 @@ export function makeFakes(opts: { state?: State; settings?: Record<string, strin
     loadSettings: async (): Promise<Settings> => parseSettings(env.settings),
   };
 
-  const pool = () => acmeState(state);
+  const pool = () => {
+    const p = acmeState(state);
+    return { ...p, versions: p.versions.map((v) => ({ ...v, ...env.versionPatch[v.id] })) };
+  };
   const jira: JiraPort = {
     searchCandidates: async (subject) => searchJira(subject, pool().items),
     listEpicSubjects: async () => ['Smart Export', 'Audit Log'],

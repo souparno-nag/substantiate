@@ -215,3 +215,44 @@ export async function getPageMeta(pageId: string): Promise<PageMeta | null> {
   const b = (await res.json()) as { id: string; title: string; version?: { number?: number }; _links?: { base?: string; webui?: string } };
   return { id: String(b.id), title: b.title, version: b.version?.number ?? 1, url: pageUrl(b) };
 }
+
+// ---- Tripwires (asApp: there is no user in a trigger, the hourly job or a consumer; brief 7.4) ----
+
+/** The page's owner, or `found: false` when the app can't see the page (deleted or restricted). */
+export async function getPageOwner(pageId: string): Promise<{ found: boolean; ownerId: string | null }> {
+  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${pageId}`, { headers: ACCEPT });
+  if (res.status === 403 || res.status === 404) return { found: false, ownerId: null };
+  if (!res.ok) throw new ConfluenceError(res.status);
+  return { found: true, ownerId: ((await res.json()) as { ownerId?: string }).ownerId ?? null };
+}
+
+/** Posts a footer comment (ADF). False when Confluence refuses; the changes then stay waiting. */
+export async function createFooterComment(pageId: string, adf: unknown): Promise<boolean> {
+  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/footer-comments`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ pageId, body: { representation: 'atlas_doc_format', value: JSON.stringify(adf) } }),
+  });
+  if (!res.ok) console.error('footer comment refused', pageId, res.status);
+  return res.ok;
+}
+
+/** A pinned comment as it is now, or null when it has been deleted. */
+export async function getPinnedComment(commentId: string): Promise<{ version: number; body: string } | null> {
+  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/inline-comments/${commentId}?body-format=storage`, { headers: ACCEPT });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new ConfluenceError(res.status);
+  const c = (await res.json()) as { version?: { number?: number }; body?: { storage?: { value?: string } } };
+  return { version: c.version?.number ?? 1, body: c.body?.storage?.value ?? '' };
+}
+
+/** False when Confluence refuses, for example because the text the comment was pinned to is gone. */
+export async function updatePinnedComment(commentId: string, version: number, storageBody: string): Promise<boolean> {
+  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/inline-comments/${commentId}`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ version: { number: version + 1 }, body: { representation: 'storage', value: storageBody } }),
+  });
+  if (!res.ok) console.error('pinned comment not updated', commentId, res.status);
+  return res.ok;
+}

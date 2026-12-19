@@ -544,6 +544,7 @@ export const ledgerCopy = {
     rejected: (claim: string | number) => `'${claim}' rejected`,
     rewrite_applied: (claim: string | number, rewrite: string | number) => `'${claim}' changed to '${rewrite}'`,
     comment_posted: (claim: string | number) => `Comment pinned on '${claim}'`,
+    footer_posted: (n: string | number) => `Footer comment posted: ${plural(n, 'claim')} changed`,
     settings_changed: (changes: string) => `Settings changed: ${changes}`,
   },
   settingChange: (label: string, from: string | number, to: string | number) => `${label}: ${from} → ${to}`,
