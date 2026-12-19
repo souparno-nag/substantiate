@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Tab, TabList, TabPanel, Tabs, Text } from '@forge/react';
+import ForgeReconciler, { Heading, Stack, Tab, TabList, TabPanel, Tabs } from '@forge/react';
 import { view } from '@forge/bridge';
-import { diag } from '../copy/strings';
+import { diag, ledgerCopy } from '../copy/strings';
 import { Diagnostics } from './Diagnostics';
-import { LoadSample } from './LoadSample';
+import { Activity } from './components/ledger/Activity';
+import { AtRisk } from './components/ledger/AtRisk';
+import { Evidence } from './components/ledger/Evidence';
+import { Library } from './components/ledger/Library';
+import { SettingsTab } from './components/ledger/SettingsTab';
 
+// Claims ledger (brief 11.5). Panels unmount when you leave them, so each tab loads fresh data.
 const App = () => {
   const [showDiag, setShowDiag] = useState(false);
 
@@ -14,24 +19,39 @@ const App = () => {
   }, []);
 
   return (
-    <Tabs id="ledger-tabs">
-      <TabList>
-        <Tab>Ledger</Tab>
-        <Tab>Settings</Tab>
-        {showDiag && <Tab>{diag.tab}</Tab>}
-      </TabList>
-      <TabPanel>
-        <Text>Claims ledger arrives in M3.</Text>
-      </TabPanel>
-      <TabPanel>
-        <LoadSample />
-      </TabPanel>
-      {showDiag && (
+    <Stack space="space.200">
+      <Heading size="large">{ledgerCopy.heading}</Heading>
+      <Tabs id="ledger-tabs" shouldUnmountTabPanelOnChange>
+        <TabList>
+          <Tab>{ledgerCopy.tabAtRisk}</Tab>
+          <Tab>{ledgerCopy.tabLibrary}</Tab>
+          <Tab>{ledgerCopy.tabEvidence}</Tab>
+          <Tab>{ledgerCopy.tabActivity}</Tab>
+          <Tab>{ledgerCopy.tabSettings}</Tab>
+          {showDiag && <Tab>{diag.tab}</Tab>}
+        </TabList>
         <TabPanel>
-          <Diagnostics />
+          <AtRisk />
         </TabPanel>
-      )}
-    </Tabs>
+        <TabPanel>
+          <Library />
+        </TabPanel>
+        <TabPanel>
+          <Evidence />
+        </TabPanel>
+        <TabPanel>
+          <Activity />
+        </TabPanel>
+        <TabPanel>
+          <SettingsTab />
+        </TabPanel>
+        {showDiag && (
+          <TabPanel>
+            <Diagnostics />
+          </TabPanel>
+        )}
+      </Tabs>
+    </Stack>
   );
 };
 

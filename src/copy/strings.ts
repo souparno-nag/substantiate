@@ -408,6 +408,7 @@ export const inlineCommentCopy = {
 // Claims ledger (brief 11.5)
 // ---------------------------------------------------------------------------
 export const ledgerCopy = {
+  heading: 'Claims ledger',
   tabAtRisk: 'At risk',
   tabLibrary: 'Library',
   tabEvidence: 'Evidence',
