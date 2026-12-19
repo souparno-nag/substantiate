@@ -1,12 +1,12 @@
 import React from 'react';
 import { Icon, Inline, Link, Stack, Text } from '@forge/react';
 import { panelCopy } from '../../copy/strings';
-import { fmtDate } from '../../engine/dates';
 import type { EvidenceLineDTO } from '../../shared/panel';
+import { evidenceAsOf } from '../../shared/time';
 import { sourceGlyph } from './glyphs';
 
 /** Evidence lines: source icon, label, value, as-of date, link (brief 11.3 item 4). Hidden evidence says so. */
-export const EvidenceLines = ({ lines }: { lines: EvidenceLineDTO[] }) => (
+export const EvidenceLines = ({ lines, checkedAt, zone }: { lines: EvidenceLineDTO[]; checkedAt: string; zone: string | null }) => (
   <Stack space="space.050">
     {lines.map((l, i) => (
       <Inline key={`${l.source}-${i}`} space="space.100" alignBlock="center" shouldWrap>
@@ -23,7 +23,7 @@ export const EvidenceLines = ({ lines }: { lines: EvidenceLineDTO[] }) => (
               <Text>{l.label}</Text>
             )}
             {l.value ? <Text>{l.value}</Text> : null}
-            {l.asOf ? <Text>{panelCopy.asOf(fmtDate(l.asOf))}</Text> : null}
+            {l.asOf ? <Text>{panelCopy.asOf(evidenceAsOf(l, checkedAt, zone)!)}</Text> : null}
           </>
         )}
       </Inline>

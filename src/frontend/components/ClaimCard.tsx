@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Box, Button, ButtonGroup, Em, Inline, Stack, Tag, Text, TextArea, User, xcss } from '@forge/react';
 import { panelCopy } from '../../copy/strings';
-import { fmtDate } from '../../engine/dates';
 import type { CardDTO } from '../../shared/panel';
 import { shortClaim } from '../../shared/panel';
+import { localDate } from '../../shared/time';
+import { useTimeZone } from '../useTimeZone';
 import { EvidenceLines } from './EvidenceLines';
 import { VerdictLozenge } from './VerdictLozenge';
 
@@ -22,6 +23,7 @@ export interface CardActions {
 
 /** One claim card (brief 11.3): lozenge and type, the claim, the reason, evidence, wording, actions, legal line. */
 export const ClaimCard = ({ card, busy, actions, canAsk, canLegal }: { card: CardDTO; busy: boolean; actions: CardActions; canAsk: boolean; canLegal: boolean }) => {
+  const zone = useTimeZone();
   const [noting, setNoting] = useState(false);
   const [note, setNote] = useState('');
   const resolved = card.state === 'fixed' || card.state === 'dismissed';
@@ -44,7 +46,7 @@ export const ClaimCard = ({ card, busy, actions, canAsk, canLegal }: { card: Car
         </Text>
         <Text>{card.reason}</Text>
 
-        {card.lines.length ? <EvidenceLines lines={card.lines} /> : null}
+        {card.lines.length ? <EvidenceLines lines={card.lines} checkedAt={card.checkedAt} zone={zone} /> : null}
 
         {card.rewrite && !resolved ? (
           <Box xcss={wordingStyle}>
@@ -63,7 +65,7 @@ export const ClaimCard = ({ card, busy, actions, canAsk, canLegal }: { card: Car
           <Inline space="space.100" alignBlock="center">
             <Text>{panelCopy.approvedLead}</Text>
             {card.approval.by ? <User accountId={card.approval.by} /> : null}
-            <Text>{panelCopy.approvedTail(card.approval.at ? fmtDate(card.approval.at.slice(0, 10)) : '')}</Text>
+            <Text>{panelCopy.approvedTail(card.approval.at ? localDate(card.approval.at, zone) : '')}</Text>
           </Inline>
         ) : null}
         {card.state === 'rejected' ? <Text>{panelCopy.legalRejected}</Text> : null}

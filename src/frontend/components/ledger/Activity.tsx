@@ -1,14 +1,15 @@
 import React from 'react';
 import { Button, DynamicTable, Inline, Link, SectionMessage, Spinner, Stack, Text, User } from '@forge/react';
 import { ledgerCopy } from '../../../copy/strings';
-import { fmtDate } from '../../../engine/dates';
 import type { ActivityRow } from '../../../resolvers/ledgerFlows';
-import { relativeTime } from '../../../shared/time';
+import { localDate, relativeTime } from '../../../shared/time';
+import { useTimeZone } from '../../useTimeZone';
 import { useLoad } from './useLoad';
 
 /** Activity (brief 11.5): the events timeline, newest first. */
 export const Activity = () => {
   const { data, error, reload } = useLoad<{ rows: ActivityRow[]; now: string }>('ledgerActivity');
+  const zone = useTimeZone();
   if (error) return <SectionMessage appearance="error">{error}</SectionMessage>;
   if (!data) return <Spinner label={ledgerCopy.loading} />;
 
@@ -23,7 +24,7 @@ export const Activity = () => {
   const rows = data.rows.map((r) => ({
     key: r.id,
     cells: [
-      { key: 'when', content: <Text>{`${fmtDate(r.at.slice(0, 10))} · ${relativeTime(data.now, r.at)}`}</Text> },
+      { key: 'when', content: <Text>{`${localDate(r.at, zone)} · ${relativeTime(data.now, r.at)}`}</Text> },
       { key: 'what', content: <Text>{r.text}</Text> },
       { key: 'page', content: r.page ? r.page.url ? <Link href={r.page.url}>{r.page.title}</Link> : <Text>{r.page.title}</Text> : <Text>{ledgerCopy.siteWide}</Text> },
       { key: 'who', content: r.actor ? <User accountId={r.actor} /> : <Text>{ledgerCopy.app}</Text> },

@@ -245,6 +245,7 @@ export const sampleCopy = {
 // ---------------------------------------------------------------------------
 export const timeCopy = {
   justNow: 'just now',
+  utcDate: (date: string | number) => `${date} UTC`,
   minutesAgo: (n: string | number) => `${n} min ago`,
   hoursAgo: (n: string | number) => `${n} h ago`,
   daysAgo: (n: string | number) => `${plural(n, 'day')} ago`,

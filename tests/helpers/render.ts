@@ -12,7 +12,7 @@ export interface ForgeNode {
 
 // @forge/bridge takes hold of the bridge when it is first imported, so there is one stand-in for the whole file
 // and each render points it at its own answers and document.
-let current: { resolvers: Record<string, unknown>; doc: ForgeNode | null; live: ForgeNode | null; invoked: string[] } = { resolvers: {}, doc: null, live: null, invoked: [] };
+let current: { resolvers: Record<string, unknown>; doc: ForgeNode | null; live: ForgeNode | null; invoked: string[]; context: Record<string, unknown> } = { resolvers: {}, doc: null, live: null, invoked: [], context: {} };
 
 /** The resolvers the last render has called, in order. */
 export const invoked = (): string[] => [...current.invoked];
@@ -28,7 +28,7 @@ function installBridge(): void {
         current.live = data.forgeDoc!; // keeps the event handlers, so a test can use them
         current.doc = JSON.parse(JSON.stringify(data.forgeDoc)) as ForgeNode;
       }
-      if (command === 'getContext') return { environmentType: 'DEVELOPMENT' };
+      if (command === 'getContext') return { environmentType: 'DEVELOPMENT', ...current.context };
       if (command === 'invoke') {
         current.invoked.push(data.functionKey!);
         return current.resolvers[data.functionKey!];
@@ -53,9 +53,9 @@ export async function fire(type: string, handler: string, ...args: unknown[]): P
   await settle();
 }
 
-export async function renderForge(load: () => Promise<React.ComponentType>, resolvers: Record<string, unknown>): Promise<ForgeNode> {
+export async function renderForge(load: () => Promise<React.ComponentType>, resolvers: Record<string, unknown>, context: Record<string, unknown> = {}): Promise<ForgeNode> {
   installBridge();
-  current = { resolvers, doc: null, live: null, invoked: [] };
+  current = { resolvers, doc: null, live: null, invoked: [], context };
   const Component = await load();
   const { default: ForgeReconciler } = await import('@forge/react');
   // @forge/react carries its own React type definitions, which don't unify with the root ones.
