@@ -15,6 +15,7 @@ At risk, Library, Evidence, Activity, Settings (with the Load sample card). "Run
   - `moduleKey`: listed for [useProductContext](https://developer.atlassian.com/platform/forge/ui-kit/hooks/use-product-context/) (frontend), not in the [resolver context](https://developer.atlassian.com/platform/forge/runtime-reference/forge-resolver/). That page says not every context value is safe for authorisation; [App context security](https://developer.atlassian.com/platform/forge/app-context-security/) says resolver context is.
   - A later fix would be the Confluence-admin check (`/wiki/rest/api/user/current?expand=operations`, scope `read:confluence-user`).
 - Register entries can be deleted from the Evidence tab (added after the click-through).
+- Diagnostics → "Events by kind" (non-production) compares what is stored with what Activity lists.
 
 ## M8 checklist: reset the site right before recording
 

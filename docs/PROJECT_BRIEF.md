@@ -1009,6 +1009,7 @@ Ids are ARIs: page `ari:cloud:confluence:{cloudId}:page/{pageId}`, work item `ar
 14. **Scopes:** any change needs `forge deploy` then `forge install --upgrade` and admin consent.
 15. **Distribution:** deploy to production; Developer console → Distribution → Edit → Sharing → copy the link. Generating a new link disables the old one. Installers must be site admins. Don't submit this app to Marketplace (it would block link sharing).
 16. **Lint and logs:** `forge lint` before every deploy; `forge logs` and `forge tunnel` while developing.
+17. **UI Kit tabs:** every `TabPanel`'s content is mounted in our React tree, whatever `shouldUnmountTabPanelOnChange` says, so data loaded in an effect goes stale. Build only the selected tab (controlled `selected` + `onChange`). Don't render an empty `<Text>`; `Text` requires children.
 
 ## 14. Repo, commands
 
