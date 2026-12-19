@@ -1,5 +1,5 @@
 import type { CheckRecord } from '../shared/records';
-import { toDb } from '../shared/time';
+import { fromDb, toDb } from '../shared/time';
 import { checkFromRow } from './mappers';
 import { placeholders } from './guard';
 import { exec, query } from './sql';
@@ -56,6 +56,15 @@ export async function setCheckVersion(id: string, version: number): Promise<void
 export async function countAiChecksSince(sinceIso: string): Promise<number> {
   const rows = await query<{ n: number | string }>("SELECT COUNT(*) AS n FROM checks WHERE mode = 'ai' AND started_at >= ?", [toDb(sinceIso)]);
   return Number(rows[0]?.n ?? 0);
+}
+
+/** When these checks finished: what At risk shows for a verdict that never changed. */
+export async function getCheckTimes(ids: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  if (!ids.length) return out;
+  const rows = await query<{ id: string; finished_at: string | null }>(`SELECT id, finished_at FROM checks WHERE id IN (${placeholders(ids.length)})`, ids);
+  for (const r of rows) out.set(r.id, fromDb(r.finished_at));
+  return out;
 }
 
 /** The stored owner ids for these checks (the ledger's Owner column). */

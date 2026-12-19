@@ -238,6 +238,20 @@ describe('Run tripwires now (ledger)', () => {
   });
 });
 
+describe('At risk "Changed" (brief 11.5)', () => {
+  it('is when the verdict changed, or when the page was checked, never the last background re-check', async () => {
+    const t = makeLedger();
+    await t.checked();
+    const bench = t.f.byText('Exports run 2× faster than before.');
+    const checkedAt = t.f.checks.get(bench.checkId)!.finishedAt!;
+    bench.checkedAt = at(5); // what a tripwire re-check records
+    const { rows } = await ledger.atRisk(t.ledger);
+    expect(rows.find((r) => r.id === bench.id)!.changedAt).toBe(checkedAt);
+    bench.verdictChangedAt = at(2);
+    expect((await ledger.atRisk(t.ledger)).rows.find((r) => r.id === bench.id)!.changedAt).toBe(at(2));
+  });
+});
+
 describe('the panel says when a background re-check last ran (brief 6.6)', () => {
   it('only once something was re-checked after the check', async () => {
     const t = await checked();

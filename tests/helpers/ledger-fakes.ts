@@ -27,6 +27,7 @@ export function makeLedger(o: Parameters<typeof makeFlow>[0] & { oneEventLog?: b
     enqueueTripwires: async (j) => void jobs.push(...j),
     store: {
       listTripwireClaimIds: async () => [...f.claims.keys()],
+      getCheckTimes: async (ids) => new Map(ids.map((i) => [i, f.checks.get(i)?.finishedAt ?? null])),
       listAtRisk: async () => [...f.claims.values()].filter((c) => c.verdict !== 'supported' && c.state !== 'fixed' && c.state !== 'dismissed').map((c) => ({ ...c })),
       getCheckOwners: async (ids) => new Map(ids.map((i) => [i, f.checks.get(i)?.ownerIds ?? null])),
       listLibrary: async () => f.env.library,

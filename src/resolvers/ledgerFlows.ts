@@ -27,6 +27,7 @@ export interface LedgerPorts {
     listAtRisk(limit: number): Promise<ClaimRecord[]>;
     listTripwireClaimIds(): Promise<string[]>;
     getCheckOwners(ids: string[]): Promise<Map<string, string | null>>;
+    getCheckTimes(ids: string[]): Promise<Map<string, string | null>>;
     listLibrary(): Promise<LibraryEntry[]>;
     listClaimsByLibraryIds(ids: string[]): Promise<ClaimRecord[]>;
     listEvidence(): Promise<StoredEvidenceEntry[]>;
@@ -83,7 +84,8 @@ export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; n
   const claims = await ports.store.listAtRisk(200);
   const titles = await ports.confluence.getPageTitles(uniq(claims.map((c) => c.contentId)));
   const visible = claims.filter((c) => titles.has(c.contentId));
-  const [vis, owners] = await Promise.all([visibility(ports, visible), ports.store.getCheckOwners(uniq(visible.map((c) => c.checkId)))]);
+  const checkIds = uniq(visible.map((c) => c.checkId));
+  const [vis, owners, times] = await Promise.all([visibility(ports, visible), ports.store.getCheckOwners(checkIds), ports.store.getCheckTimes(checkIds)]);
   const rows = visible.map((c): AtRiskRow => {
     const card = buildCard(c, vis);
     const page = titles.get(c.contentId)!;
@@ -99,7 +101,8 @@ export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; n
       legalIssueKey: c.legalIssueKey,
       page: { id: page.id, title: page.title, url: page.url },
       ownerId: owners.get(c.checkId)?.split(',')[0] || null,
-      changedAt: c.verdictChangedAt ?? c.checkedAt,
+      // Not `checkedAt`: background re-checks move it even when nothing changed.
+      changedAt: c.verdictChangedAt ?? times.get(c.checkId) ?? c.checkedAt,
       evidence: !first ? ledgerCopy.noEvidenceShort : first.hidden ? panelCopy.hiddenEvidence : first.value ? `${first.label}: ${first.value}` : first.label,
     };
   });

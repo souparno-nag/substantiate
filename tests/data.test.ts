@@ -87,6 +87,7 @@ describe('data layer statements (parameter counts are checked by the guard)', ()
     await checks.finishCheck('k', { status: 'done', mode: 'ai', error: null, model: 'm', tokensIn: 1, tokensOut: 2, finishedAt: NOW });
     await checks.setCheckVersion('k', 4);
     await checks.getCheckOwners(['a', 'b']);
+    await checks.getCheckTimes(['a', 'b']);
     expect((await checks.getCheckOwners([])).size).toBe(0);
     canned = [{ n: '3' }];
     expect(await checks.countAiChecksSince(NOW)).toBe(3);

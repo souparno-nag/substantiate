@@ -2,7 +2,7 @@ import type Resolver from '@forge/resolver';
 import * as confluence from '../atlassian/confluence';
 import * as jira from '../atlassian/jira';
 import { ledgerCopy, sampleCopy } from '../copy/strings';
-import { getCheckOwners } from '../data/checks';
+import { getCheckOwners, getCheckTimes } from '../data/checks';
 import { claimIdsByRef, listBindingsFor, replaceBindings } from '../data/bindings';
 import { listAtRisk, listByLibraryIds, listClaimsForRematch, listTripwireClaimIds } from '../data/claims';
 import { listEvidence, updateEvidence } from '../data/evidence';
@@ -46,6 +46,7 @@ export function portsFor(): LedgerPorts {
       listAtRisk,
       listTripwireClaimIds: () => listTripwireClaimIds(),
       getCheckOwners,
+      getCheckTimes,
       listLibrary,
       listClaimsByLibraryIds: listByLibraryIds,
       listEvidence,
