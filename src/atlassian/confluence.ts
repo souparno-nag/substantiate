@@ -191,10 +191,11 @@ export interface PageTitle {
 /** Titles of the pages the user can see; pages they can't see are simply absent (the ledger's visibility filter). */
 export async function getPageTitles(ids: string[]): Promise<Map<string, PageTitle>> {
   const out = new Map<string, PageTitle>();
-  for (let i = 0; i < ids.length; i += 100) {
-    const chunk = ids.slice(i, i + 100).join(',');
+  const pageIds = ids.filter((id) => /^\d+$/.test(id));
+  for (let i = 0; i < pageIds.length; i += 100) {
+    const chunk = pageIds.slice(i, i + 100).join(',');
     const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages?id=${chunk}&limit=100`, { headers: ACCEPT });
-    if (!res.ok) continue;
+    if (!res.ok) throw new ConfluenceError(res.status);
     const b = (await res.json()) as { results: Array<{ id: string; title: string; _links?: { webui?: string } }>; _links?: { base?: string } };
     for (const p of b.results) out.set(String(p.id), { id: String(p.id), title: p.title, url: b._links?.base && p._links?.webui ? `${b._links.base}${p._links.webui}` : null });
   }
