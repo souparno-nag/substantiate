@@ -1,5 +1,7 @@
 # M3 notes (claims ledger)
 
+M3 closed on 20 Dec after the click-through on `one-atlas-kslt`; step 8 (Remove → Load sample) moved to the M8 checklist below.
+
 ## What is in the five tabs
 
 At risk, Library, Evidence, Activity, Settings (with the Load sample card). "Run tripwires now" (M4) and Approve / Reject (M5) are not there yet.
@@ -20,6 +22,8 @@ At risk, Library, Evidence, Activity, Settings (with the Load sample card). "Run
 ## M8 checklist: reset the site right before recording
 
 Carried over from the M3 click-through (step 8 was deferred to here).
+
+- [ ] Settings: save the EU toggle off, then on, and check both rows appear in Activity (not yet observed on the site).
 
 - [ ] Apps → Substantiate → Settings: **Remove sample**, then **Load sample launch**. Check that each message shows item counts, the old page's claims leave At risk, and Activity logs any setting that changed.
 - [ ] Remove sample does not cover these; delete them by hand:
