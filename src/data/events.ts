@@ -53,3 +53,18 @@ export async function checkDoneDetail(contentId: string, checkId: string): Promi
   }
   return null;
 }
+
+export interface KindCount {
+  kind: string;
+  total: number;
+  /** Events that belong to no page (register edits, settings changes). */
+  siteWide: number;
+}
+/** Counts only, for the logs: whether events are being stored, without reading what they say. */
+export async function countEventsByKind(): Promise<KindCount[]> {
+  const rows = await query<{ kind: string; total: number | string; site_wide: number | string }>(
+    'SELECT kind, COUNT(*) AS total, SUM(CASE WHEN content_id IS NULL THEN 1 ELSE 0 END) AS site_wide FROM events GROUP BY kind',
+    [],
+  );
+  return rows.map((r) => ({ kind: r.kind, total: Number(r.total), siteWide: Number(r.site_wide) }));
+}

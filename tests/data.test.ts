@@ -129,6 +129,8 @@ describe('data layer statements (parameter counts are checked by the guard)', ()
     await bindings.claimIdsByRef('jira_version', '9');
     await events.insertEvent({ at: NOW, kind: 'check_done', claimId: null, contentId: '1', detail: { a: 1 }, actor: 'app' });
     await events.listEvents(100);
+    canned = [{ kind: 'settings_changed', total: '2', site_wide: '2' }];
+    expect(await events.countEventsByKind()).toEqual([{ kind: 'settings_changed', total: 2, siteWide: 2 }]);
     canned = [{ detail_json: JSON.stringify({ checkId: 'k', claims: 1, mode: 'ai', basicReason: null, cap: null, truncatedAt: null }) }];
     expect((await events.checkDoneDetail('1', 'k'))?.claims).toBe(1);
     await library.listApproved();
