@@ -201,7 +201,7 @@ flowchart LR
 ### 7.3 Flows
 
 1. **Check claims (user, Confluence).** Panel → `startCheck` resolver (asUser): reads the page ADF (the user must be able to see it), flattens it (§10.1, pure and fast), saves the flattened text with a new `checks` row, runs the Teamwork Graph page-owner query (asUser), pushes `{checkId}` to `check-page`, returns `checkId`. Consumer (asApp): flatten → extract (LLM, or basic mode) → bind (Jira asApp, register) → verify → rewrite → save claims and bindings → mark done. Panel polls `getCheck` every 1.5 s (max 90 s), then calls `enrichGraph` (asUser: deployments and goals for bound work items) and `getPageClaims`, which **re-checks visibility of every linked Jira item as the user** (bulk fetch) and hides details the user can't see ("Evidence in a project you can't view").
-2. **Tripwire (Jira event).** `avi:jira:updated:issue` → if status, resolution, fix versions or due date changed (and the item isn't a `substantiate-review` item) → find claims bound to that work item or to the old/new versions → re-verify (asApp, no LLM) → for each changed verdict: update the claim, log an event, update the pinned inline comment, and post one footer comment per page mentioning its owner (at most one per page per 6 hours; batch the rest).
+2. **Tripwire (Jira event).** `avi:jira:updated:issue` → if status, resolution, fix versions or due date changed (and the item isn't a `substantiate-review` item), or a version is released, unreleased or edited (`avi:jira:released:version`, `avi:jira:unreleased:version`, `avi:jira:updated:version`) → queued on `reverify`, one job at a time → find claims bound to that work item or to the old/new versions → re-verify (asApp, no LLM) → for each changed verdict: update the claim, log an event, update the pinned inline comment, and post one footer comment per page mentioning its owner (at most one per page per 6 hours; batch the rest).
 3. **Hourly.** Run pending migrations; push batches of up to 300 claims bound to versions or dated register evidence to `reverify`; same handling as the tripwire.
 4. **Rovo action / MCP tool.** Runs synchronously in the user's context (25 s limit): text ≤ 3,000 characters, one LLM call, Jira asUser, register, optional Teamwork Graph. Returns JSON text (§12.2).
 5. **Send to legal → approve.** Resolver (asUser) creates the Jira work item; the `legal-review` panel approves (library entry, claim state, optional transition to Done, Jira comment) or rejects.
@@ -392,6 +392,11 @@ modules:
       function: on-issue-updated
       events:
         - avi:jira:updated:issue
+        - avi:jira:released:version
+        - avi:jira:unreleased:version
+        - avi:jira:updated:version
+      filter:
+        ignoreSelf: true
     - key: on-page-updated
       function: on-page-updated
       events:
@@ -1300,6 +1305,13 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 19 Dec | Settings stays open to everyone who can open the ledger, as a documented limit (§5) | A site-admin gate was wanted. Forge has no server-side site-admin check. Moving Settings to `confluence:globalSettings` and checking `context.moduleKey` was rejected because the Forge docs don't say that module is admin-only, don't list `moduleKey` in the resolver context, and disagree on which context values are safe for authorisation. The Confluence-admin REST check needs a new scope |
 | 19 Dec | New setting `company_name` | `ctx.company` (§10.4) had no source in the brief; the SOC 2 rewrite needs a name |
 | 19 Dec | Check details with no column (truncated, why basic mode, cap reached) are stored in the `check_done` event's `detail_json`; claim rows are reused across re-checks by `(content_id, claim_hash)` | Avoids a schema change; keeps state, legal keys and comment ids across re-checks |
+
+| 20 Dec | The tripwire also listens to version released, unreleased and updated events (`read:jira-work`, already granted), so a release or a slipped date re-checks within seconds instead of waiting for the hourly job. The payload has no old values, so a rename re-checks too; only a changed result alerts anyone | The demo and real users shouldn't wait an hour |
+| 20 Dec | Triggers only queue work: the `reverify` consumer runs one job at a time (concurrency limit 1), and event jobs wait 10 s | Two events for one edit can't post two footer comments, or announce a half-finished edit |
+| 20 Dec | Held-back footer changes are derived from the events table (each comment records which changes it covered); no new table | One comment per page per 6 h, the rest batched (7.3), without a migration |
+| 20 Dec | The footer comment says why in generic words (a linked Jira item or release changed; a scheduled check; run by hand) and lists claim, old and new verdict only | Everyone who can read the page sees it, including people who can't see the Jira items |
+| 20 Dec | A refreshed pinned comment stays masked if it was masked when pinned | A background re-check has no viewer to check visibility for |
+| 20 Dec | `ignoreSelf` is on the Jira trigger only; `forge lint` rejects it for Confluence events, and `on-page-updated` does nothing ("page changed" is a version comparison) | Lint |
 
 ## 25. Sources
 
