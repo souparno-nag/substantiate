@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { assertParameterised, placeholders } from '../src/data/guard';
+import { assertParameterised, limitTo, placeholders } from '../src/data/guard';
 
 // Every data function is run against a recording stand-in for src/data/sql.ts that applies the same guard
 // (one statement, placeholders match parameters) and replays canned rows.
@@ -48,6 +48,33 @@ describe('guard', () => {
     expect(() => assertParameterised('SELECT * FROM t WHERE a = ?;', [1])).not.toThrow();
   });
   it('builds IN placeholders', () => expect(placeholders(3)).toBe('?, ?, ?'));
+});
+
+describe('Forge SQL refuses a bound LIMIT (At risk and Activity failed on the site)', () => {
+  it('the guard rejects it, as the platform does', () => {
+    expect(() => assertParameterised('SELECT * FROM events ORDER BY at DESC LIMIT ?', [100])).toThrow(/LIMIT/);
+    expect(() => assertParameterised('SELECT * FROM t LIMIT 10 OFFSET ?', [5])).toThrow(/LIMIT/);
+    expect(() => assertParameterised('SELECT * FROM t WHERE a = ? LIMIT 10', [1])).not.toThrow();
+  });
+  it('limitTo only lets a whole number in range into the statement', () => {
+    expect(limitTo(200)).toBe('LIMIT 200');
+    for (const bad of [0, -1, 1.5, 5001, Number.NaN, '1; DROP TABLE claims' as unknown as number]) expect(() => limitTo(bad), String(bad)).toThrow();
+  });
+  it('At risk reads claims without one', async () => {
+    await claims.listAtRisk(200);
+    expect(calls[0].statement).toMatch(/LIMIT 200$/);
+    expect(calls[0].params).toEqual([]);
+  });
+  it('Activity reads events without one', async () => {
+    await events.listEvents(100);
+    expect(calls[0].statement).toMatch(/LIMIT 100$/);
+    expect(calls[0].params).toEqual([]);
+  });
+  it('the register re-match (evidence save) reads claims without one', async () => {
+    await claims.listClaimsForRematch();
+    expect(calls[0].statement).toMatch(/LIMIT 200$/);
+    expect(calls[0].params).toEqual(['']);
+  });
 });
 
 describe('data layer statements (parameter counts are checked by the guard)', () => {

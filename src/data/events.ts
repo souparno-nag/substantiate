@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import type { CheckDoneDetail } from '../shared/records';
 import { fromDb, toDb } from '../shared/time';
+import { limitTo } from './guard';
 import { query, exec } from './sql';
 
 export type EventKind = 'check_done' | 'verdict_changed' | 'evidence_changed' | 'sent_to_legal' | 'approved' | 'rejected' | 'rewrite_applied' | 'comment_posted' | 'settings_changed';
@@ -31,7 +32,7 @@ function parse(json: unknown): Record<string, unknown> | null {
 }
 
 export async function listEvents(limit: number): Promise<EventRecord[]> {
-  const rows = await query<Record<string, unknown>>('SELECT * FROM events ORDER BY at DESC LIMIT ?', [limit]);
+  const rows = await query<Record<string, unknown>>(`SELECT * FROM events ORDER BY at DESC ${limitTo(limit)}`);
   return rows.map((r) => ({
     id: String(r.id),
     at: fromDb(r.at as string) ?? new Date(0).toISOString(),

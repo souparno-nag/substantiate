@@ -1,7 +1,7 @@
 import type { ClaimRecord, ClaimState } from '../shared/records';
 import { toDb } from '../shared/time';
 import { claimFromRow } from './mappers';
-import { placeholders } from './guard';
+import { limitTo, placeholders } from './guard';
 import { exec, query } from './sql';
 
 const COLS = `id, content_id, content_version, check_id, claim_hash, sentence, claim_text, anchor_text, match_index, match_count, claim_type, subject,
@@ -81,8 +81,8 @@ export async function deleteClaims(ids: string[]): Promise<void> {
 export async function listAtRisk(limit: number): Promise<ClaimRecord[]> {
   return (
     await query<Record<string, unknown>>(
-      "SELECT * FROM claims WHERE verdict <> 'supported' AND state NOT IN ('fixed', 'dismissed') ORDER BY checked_at DESC LIMIT ?",
-      [limit],
+      `SELECT * FROM claims WHERE verdict <> 'supported' AND state NOT IN ('fixed', 'dismissed') ORDER BY checked_at DESC ${limitTo(limit)}`,
+      [],
     )
   ).map(claimFromRow);
 }
@@ -97,7 +97,7 @@ export async function listClaimsForRematch(max = 2000): Promise<ClaimRecord[]> {
   const out: ClaimRecord[] = [];
   let after = '';
   while (out.length < max) {
-    const page = (await query<Record<string, unknown>>("SELECT * FROM claims WHERE id > ? AND state <> 'fixed' ORDER BY id LIMIT ?", [after, 200])).map(claimFromRow);
+    const page = (await query<Record<string, unknown>>(`SELECT * FROM claims WHERE id > ? AND state <> 'fixed' ORDER BY id ${limitTo(200)}`, [after])).map(claimFromRow);
     out.push(...page);
     if (page.length < 200) break;
     after = page[page.length - 1].id;
