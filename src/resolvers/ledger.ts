@@ -74,6 +74,15 @@ async function guarded<T>(name: string, f: () => Promise<T>): Promise<T | { ok: 
 }
 const actorOf = (c: unknown) => ({ accountId: (c as { accountId?: string }).accountId ?? null });
 
+/** The loader and Remove sample write settings too; log it. A failure to log never fails the action. */
+async function logSampleSettings(before: Settings, context: unknown): Promise<void> {
+  try {
+    await ledger.logSettingsChange(portsFor(), before, await loadSettings(), actorOf(context));
+  } catch (e) {
+    console.error('logSampleSettings failed', e instanceof Error ? e.name : 'error');
+  }
+}
+
 export function defineLedger(resolver: Resolver): void {
   resolver.define('ledgerAtRisk', () => guarded('ledgerAtRisk', async () => ({ ok: true as const, ...(await ledger.atRisk(portsFor())) })));
   resolver.define('ledgerLibrary', () => guarded('ledgerLibrary', async () => ({ ok: true as const, rows: await ledger.libraryRows(portsFor()) })));
@@ -84,7 +93,9 @@ export function defineLedger(resolver: Resolver): void {
   });
   resolver.define('ledgerActivity', () => guarded('ledgerActivity', async () => ({ ok: true as const, ...(await ledger.activityRows(portsFor())) })));
   resolver.define('getSettingsView', () => guarded('getSettingsView', async () => ({ ok: true as const, ...(await ledger.settingsView(portsFor())) })));
-  resolver.define('saveSettingsForm', ({ payload }) => guarded('saveSettingsForm', () => ledger.saveSettingsForm(portsFor(), (payload ?? {}) as Partial<Record<keyof Settings, unknown>>)));
+  resolver.define('saveSettingsForm', ({ payload, context }) =>
+    guarded('saveSettingsForm', () => ledger.saveSettingsForm(portsFor(), (payload ?? {}) as Partial<Record<keyof Settings, unknown>>, actorOf(context))),
+  );
 
   resolver.define('listSampleTargets', async () => {
     const [projects, spaces] = await Promise.all([jira.listProjects(), confluence.listSpaces()]);
@@ -93,12 +104,14 @@ export function defineLedger(resolver: Resolver): void {
 
   resolver.define('sampleStatus', async () => sampleStatus(settingsPort));
 
-  resolver.define('removeSample', async (): Promise<RemoveSampleResponse> => {
+  resolver.define('removeSample', async ({ context }): Promise<RemoveSampleResponse> => {
     try {
+      const before = await loadSettings();
       const result = await removeSample({
         ports: { deleteIssue: jira.deleteIssue, removeVersion: jira.removeVersion, deletePage: confluence.deletePage, deleteEvidence: deleteEvidenceById, findIssueBySummary: jira.findIssueBySummary },
         settings: settingsPort,
       });
+      await logSampleSettings(before, context);
       return { ok: true, result };
     } catch (e) {
       console.error('removeSample failed', e instanceof Error ? e.message : 'unknown');
@@ -106,12 +119,13 @@ export function defineLedger(resolver: Resolver): void {
     }
   });
 
-  resolver.define('loadSample', async ({ payload }): Promise<LoadSampleResponse> => {
+  resolver.define('loadSample', async ({ payload, context }): Promise<LoadSampleResponse> => {
     const p = payload as { projectKey?: string; spaceId?: string };
     if (!p.projectKey || !p.spaceId) return { ok: false, error: sampleCopy.errorTitle };
     try {
       // The register table must exist; migrations are idempotent.
       if (!(await evidenceTableExists())) await runMigrations();
+      const before = await loadSettings();
       const now = new Date(); // outside the engine: the loader is allowed the real clock
       const nowIso = now.toISOString();
       const result = await loadSample(
@@ -126,6 +140,7 @@ export function defineLedger(resolver: Resolver): void {
       );
       // Suggested wording ("{company} has a SOC 2 report") needs a name; the sample is Acme Notes.
       if (!(await getSetting('company_name'))) await upsertSetting('company_name', sampleCopy.company);
+      await logSampleSettings(before, context);
       return { ok: true, result };
     } catch (e) {
       // Ids and statuses only; never page text (brief 6.10).

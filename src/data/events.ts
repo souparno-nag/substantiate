@@ -3,7 +3,7 @@ import type { CheckDoneDetail } from '../shared/records';
 import { fromDb, toDb } from '../shared/time';
 import { query, exec } from './sql';
 
-export type EventKind = 'check_done' | 'verdict_changed' | 'evidence_changed' | 'sent_to_legal' | 'approved' | 'rejected' | 'rewrite_applied' | 'comment_posted';
+export type EventKind = 'check_done' | 'verdict_changed' | 'evidence_changed' | 'sent_to_legal' | 'approved' | 'rejected' | 'rewrite_applied' | 'comment_posted' | 'settings_changed';
 
 export interface EventRecord {
   id: string;

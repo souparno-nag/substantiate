@@ -194,14 +194,63 @@ describe('Settings', () => {
   });
   it('saves a valid form and the next check uses it', async () => {
     const t = makeLedger();
-    expect(await ledger.saveSettingsForm(t.ledger, form)).toEqual({ ok: true });
+    expect(await ledger.saveSettingsForm(t.ledger, form, actor)).toEqual({ ok: true });
     expect(t.saved[0]).toMatchObject({ regions: 'US', eu_consumer_facing: 'false', metric_max_age_days: '30' });
     expect((await t.ledger.store.loadSettings()).regions).toEqual(['US']);
   });
   it('rejects a bad form and saves nothing', async () => {
     const t = makeLedger();
-    const r = await ledger.saveSettingsForm(t.ledger, { ...form, dailyCheckCap: '-1' });
+    const r = await ledger.saveSettingsForm(t.ledger, { ...form, dailyCheckCap: '-1' }, actor);
     expect(!r.ok && Object.keys(r.fieldErrors)).toEqual(['dailyCheckCap']);
     expect(t.saved).toEqual([]);
+  });
+});
+
+describe('Settings changes are logged in Activity', () => {
+  const unchanged = { regions: ['EU', 'US'], euConsumerFacing: true, benchmarkMaxAgeMonths: '12', metricMaxAgeDays: '90', certWarningDays: '30', evidenceProjects: [] as string[], legalProjectKey: 'LEG', dailyCheckCap: '200', maxPageChars: '20000', maxTextChars: '3000', llmModel: 'claude-haiku-5-5', companyName: '' };
+  const settingsEvents = (t: ReturnType<typeof makeLedger>) => t.events.filter((e) => e.kind === 'settings_changed');
+
+  it('records who changed which keys, old and new, and only those', async () => {
+    const t = makeLedger();
+    await ledger.saveSettingsForm(t.ledger, { ...unchanged, dailyCheckCap: '50', euConsumerFacing: false, legalProjectKey: '' }, actor);
+    expect(settingsEvents(t)).toHaveLength(1);
+    expect(settingsEvents(t)[0]).toMatchObject({ actor: 'user-1', contentId: null });
+    expect(settingsEvents(t)[0].detail).toEqual({
+      changes: [
+        { key: 'eu_consumer_facing', from: 'true', to: 'false' },
+        { key: 'legal_project_key', from: 'LEG', to: '' },
+        { key: 'daily_check_cap', from: '200', to: '50' },
+      ],
+    });
+  });
+
+  it('shows the change in Activity in words', async () => {
+    const t = makeLedger();
+    await ledger.saveSettingsForm(t.ledger, { ...unchanged, dailyCheckCap: '50', euConsumerFacing: false, legalProjectKey: '', evidenceProjects: ['ACME'] }, actor);
+    const [row] = (await ledger.activityRows(t.ledger)).rows;
+    expect(row.text).toBe('Settings changed: EU consumer copy: on → off; Evidence projects: all visible → ACME; Legal project: LEG → none; AI checks per day: 200 → 50');
+    expect(row.actor).toBe('user-1');
+  });
+
+  it('logs nothing when nothing changed, when only the order differs, or when the form is rejected', async () => {
+    const t = makeLedger();
+    await ledger.saveSettingsForm(t.ledger, unchanged, actor);
+    await ledger.saveSettingsForm(t.ledger, { ...unchanged, regions: ['US', 'EU'] }, actor);
+    await ledger.saveSettingsForm(t.ledger, { ...unchanged, dailyCheckCap: '-1' }, actor);
+    expect(settingsEvents(t)).toEqual([]);
+  });
+
+  it('logs what the sample loader or its removal changed', async () => {
+    const t = makeLedger({ legalProject: '' });
+    const before = await t.ledger.store.loadSettings();
+    t.f.env.settings.legal_project_key = 'ACME';
+    t.f.env.settings.company_name = 'Acme Notes';
+    await ledger.logSettingsChange(t.ledger, before, await t.ledger.store.loadSettings(), actor);
+    expect(settingsEvents(t)[0].detail).toEqual({
+      changes: [
+        { key: 'legal_project_key', from: '', to: 'ACME' },
+        { key: 'company_name', from: '', to: 'Acme Notes' },
+      ],
+    });
   });
 });

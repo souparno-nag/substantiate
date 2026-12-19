@@ -11,8 +11,8 @@ import type { VerdictGroup } from '../engine/verdict';
 import { buildCard, parseEvidence } from '../shared/panel';
 import type { Visibility } from '../shared/panel';
 import type { ClaimRecord, ClaimState } from '../shared/records';
-import type { Settings } from '../shared/settings';
-import { validateSettings } from '../shared/settings';
+import type { SettingChange, Settings } from '../shared/settings';
+import { diffSettings, settingsToRows, validateSettings } from '../shared/settings';
 import { validateEvidence } from '../shared/evidenceForm';
 import type { EvidenceForm } from '../shared/evidenceForm';
 import type { Actor, Result } from './flows';
@@ -192,6 +192,16 @@ export interface ActivityRow {
 const verdictText = (v: unknown): string => (typeof v === 'string' && v in verdictLabels ? verdictMeta(v as Verdict).label : '');
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+const settingValue = (key: string, v: string): string => {
+  if (v === '') return key === 'evidence_projects' ? ledgerCopy.valueAllProjects : ledgerCopy.valueNone;
+  if (key === 'eu_consumer_facing') return v === 'true' ? ledgerCopy.valueOn : ledgerCopy.valueOff;
+  return v.replace(/,/g, ', ');
+};
+const changeText = (c: SettingChange): string => {
+  const labels: Record<string, string> = ledgerCopy.settingKeys;
+  return ledgerCopy.settingChange(labels[c.key] ?? c.key, settingValue(c.key, c.from), settingValue(c.key, c.to));
+};
+
 export function eventText(e: Pick<EventRecord, 'kind' | 'detail'>): string {
   const d = e.detail ?? {};
   const t = ledgerCopy.events;
@@ -215,6 +225,8 @@ export function eventText(e: Pick<EventRecord, 'kind' | 'detail'>): string {
       return t.rewrite_applied(claim, str(d.rewrite));
     case 'comment_posted':
       return t.comment_posted(claim);
+    case 'settings_changed':
+      return t.settings_changed((Array.isArray(d.changes) ? (d.changes as SettingChange[]) : []).map(changeText).join('; '));
     default:
       return '';
   }
@@ -238,9 +250,20 @@ export async function settingsView(ports: LedgerPorts): Promise<{ settings: Sett
   const [settings, projects] = await Promise.all([ports.store.loadSettings(), ports.jira.listAllProjects().catch(() => [])]);
   return { settings, projects };
 }
-export async function saveSettingsForm(ports: LedgerPorts, input: Partial<Record<keyof Settings, unknown>>): Promise<{ ok: true } | { ok: false; error: string; fieldErrors: Record<string, string> }> {
+/** Who changed which settings, old → new, for Activity. Nothing is logged when nothing changed. */
+async function logChanges(ports: LedgerPorts, changes: SettingChange[], actor: Actor): Promise<void> {
+  if (changes.length) await ports.store.insertEvent({ at: ports.now(), kind: 'settings_changed', detail: { changes }, actor: actor.accountId });
+}
+/** For changes made outside the form (the sample loader and its removal write the legal project and company name). */
+export async function logSettingsChange(ports: LedgerPorts, before: Settings, after: Settings, actor: Actor): Promise<void> {
+  await logChanges(ports, diffSettings(settingsToRows(before), settingsToRows(after)), actor);
+}
+
+export async function saveSettingsForm(ports: LedgerPorts, input: Partial<Record<keyof Settings, unknown>>, actor: Actor): Promise<{ ok: true } | { ok: false; error: string; fieldErrors: Record<string, string> }> {
   const v = validateSettings(input);
   if (!v.ok) return { ok: false, error: ledgerCopy.fixErrors, fieldErrors: v.errors };
+  const changes = diffSettings(settingsToRows(await ports.store.loadSettings()), v.rows);
   await ports.store.saveSettings(v.rows);
+  await logChanges(ports, changes, actor);
   return { ok: true };
 }
