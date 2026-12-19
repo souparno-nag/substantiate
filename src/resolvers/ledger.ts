@@ -1,13 +1,26 @@
 import type Resolver from '@forge/resolver';
 import * as confluence from '../atlassian/confluence';
 import * as jira from '../atlassian/jira';
-import { sampleCopy } from '../copy/strings';
+import { ledgerCopy, sampleCopy } from '../copy/strings';
+import { getCheckOwners } from '../data/checks';
+import { claimIdsByRef } from '../data/bindings';
+import { listAtRisk, listByLibraryIds } from '../data/claims';
+import { listEvidence, updateEvidence } from '../data/evidence';
+import { insertEvent, listEvents } from '../data/events';
+import { listLibrary } from '../data/library';
+import { loadSettings, saveSettings } from '../data/settings';
+import { realDeps } from '../jobs/wiring';
+import { reverifyClaims } from '../jobs/reverify';
+import * as ledger from './ledgerFlows';
+import type { LedgerPorts } from './ledgerFlows';
+import type { EvidenceForm } from '../shared/evidenceForm';
+import type { Settings } from '../shared/settings';
 import { deleteSetting, getSetting, upsertSetting, runMigrations } from '../data/db';
 import { deleteEvidenceById, evidenceTableExists, findEvidenceIdByTitle, insertEvidence } from '../data/evidence';
 import { loadSample, removeSample, sampleStatus } from '../sample/acme';
 import type { RemoveResult, SampleResult, SettingsPort } from '../sample/acme';
 
-// Ledger resolvers (asUser). M1 only has the Load sample card; the rest of the ledger is M3.
+// Ledger resolvers (asUser; evidence re-verification reads Jira asApp, brief 7.4): the Load sample card and the five tabs.
 
 export interface LoadSampleResponse {
   ok: boolean;
@@ -23,7 +36,53 @@ export interface RemoveSampleResponse {
 
 const settingsPort: SettingsPort = { get: getSetting, set: upsertSetting, clear: deleteSetting };
 
+function portsFor(): LedgerPorts {
+  const deps = realDeps();
+  return {
+    now: () => new Date().toISOString(),
+    store: {
+      listAtRisk,
+      getCheckOwners,
+      listLibrary,
+      listClaimsByLibraryIds: listByLibraryIds,
+      listEvidence,
+      insertEvidence,
+      updateEvidence,
+      claimIdsByRef,
+      listEvents,
+      insertEvent,
+      loadSettings,
+      saveSettings,
+    },
+    confluence: { getPageTitles: confluence.getPageTitles },
+    jira: { visibleIssueIds: jira.visibleIssueIds, visibleProjectKeys: jira.visibleProjectKeys, listAllProjects: jira.listAllProjects },
+    reverify: (ids, actor) => reverifyClaims(deps, ids, new Date().toISOString(), actor, 'evidence'),
+  };
+}
+
+/** Wraps a handler so an unexpected error becomes a short message (no page text in logs). */
+async function guarded<T>(name: string, f: () => Promise<T>): Promise<T | { ok: false; error: string }> {
+  try {
+    return await f();
+  } catch (e) {
+    console.error(name, 'failed', e instanceof Error ? e.name : 'error');
+    return { ok: false, error: ledgerCopy.loadFailed };
+  }
+}
+const actorOf = (c: unknown) => ({ accountId: (c as { accountId?: string }).accountId ?? null });
+
 export function defineLedger(resolver: Resolver): void {
+  resolver.define('ledgerAtRisk', () => guarded('ledgerAtRisk', async () => ({ ok: true as const, ...(await ledger.atRisk(portsFor())) })));
+  resolver.define('ledgerLibrary', () => guarded('ledgerLibrary', async () => ({ ok: true as const, rows: await ledger.libraryRows(portsFor()) })));
+  resolver.define('ledgerEvidence', () => guarded('ledgerEvidence', async () => ({ ok: true as const, entries: await listEvidence() })));
+  resolver.define('saveRegisterEntry', ({ payload, context }) => {
+    const p = (payload ?? {}) as { id?: unknown; form?: Partial<EvidenceForm> };
+    return guarded('saveRegisterEntry', () => ledger.saveRegisterEntry(portsFor(), typeof p.id === 'string' && p.id ? p.id : null, p.form ?? {}, actorOf(context)));
+  });
+  resolver.define('ledgerActivity', () => guarded('ledgerActivity', async () => ({ ok: true as const, ...(await ledger.activityRows(portsFor())) })));
+  resolver.define('getSettingsView', () => guarded('getSettingsView', async () => ({ ok: true as const, ...(await ledger.settingsView(portsFor())) })));
+  resolver.define('saveSettingsForm', ({ payload }) => guarded('saveSettingsForm', () => ledger.saveSettingsForm(portsFor(), (payload ?? {}) as Partial<Record<keyof Settings, unknown>>)));
+
   resolver.define('listSampleTargets', async () => {
     const [projects, spaces] = await Promise.all([jira.listProjects(), confluence.listSpaces()]);
     return { projects: projects.eligible, skipped: projects.skipped, spaces, status: await sampleStatus(settingsPort).catch(() => null) };
