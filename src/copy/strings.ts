@@ -291,6 +291,8 @@ export const panelCopy = {
   asOf: (date: string | number) => `as of ${date}`,
   hiddenEvidence: "Evidence in a project you can't view.",
   hiddenReason: "Based on evidence in a project you can't view.",
+  /** The part of hiddenReason without punctuation, to recognise a masked pinned comment read back from Confluence. */
+  hiddenReasonStem: 'Based on evidence in a project',
   suggestedWording: 'Suggested wording',
   suggestion: 'Suggestion',
   applyWording: 'Apply wording',
@@ -408,6 +410,22 @@ export const inlineCommentCopy = {
   body: (verdict: string | number, reason: string | number) => `Substantiate · ${verdict}: ${reason}`,
   suggested: (rewrite: string | number) => ` Suggested: '${rewrite}'.`,
   tail: ' Open Check claims for evidence. Not legal advice.',
+} as const;
+
+// ---------------------------------------------------------------------------
+// Tripwire footer comment (brief 10.5). The reason given is generic on purpose: everyone who can read the page sees
+// it, including people who can't see the Jira items behind it.
+// ---------------------------------------------------------------------------
+export const footerCopy = {
+  opening: (because: string | number) => `Substantiate re-checked this page because ${because}.`,
+  count: (n: string | number) => `${plural(n, 'claim')} changed:`,
+  line: (claim: string | number, from: string | number, to: string | number) => `'${claim}': ${from} → ${to}`,
+  closing: 'Open Check claims on this page to review. Automated check, not legal advice.',
+  because: {
+    jira: 'a linked Jira work item or release changed',
+    hourly: 'a scheduled check found that dates or evidence had moved on',
+    manual: 'someone ran the tripwires',
+  },
 } as const;
 
 // ---------------------------------------------------------------------------
