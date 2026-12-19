@@ -1,4 +1,5 @@
 import { bundleFromBindings } from '../engine/bind';
+import type { Pool } from '../engine/bind';
 import { verify } from '../engine/verify';
 import type { Binding } from '../engine/types';
 import { annotateLines, packEvidence } from '../shared/panel';
@@ -7,28 +8,54 @@ import { buildCtx, buildPool, claimFromRecord, refreshAutoVersionBindings, sameB
 import type { Deps } from './ports';
 
 // Re-verify (brief 10.5): load bindings, fetch Jira data in bulk (asApp), re-run verify, write what changed.
-// No LLM. Used by Re-verify, Change evidence, evidence edits and (M4) the tripwires.
+// No LLM. Used by Re-verify, Change evidence, evidence edits and the tripwires.
 
 export interface Reverified {
   id: string;
+  contentId: string;
   before: ClaimRecord['verdict'];
   after: ClaimRecord['verdict'];
   /** Verdict, reason, wording or evidence lines differ from what was stored. */
   changed: boolean;
+  /** What a pinned comment quotes (verdict, reason, wording) differs: evidence dates alone don't count. */
+  textChanged: boolean;
+  /** The result as it is now. */
+  reason: string;
+  rewrite: string | null;
+}
+
+/**
+ * The versions a page's claims are judged against: those of the projects its claims are bound to. A benchmark claim
+ * compares with the current release even when it has no Jira item of its own, so the context has to come from the
+ * whole page, not only from the claims being re-verified (as in the first check).
+ */
+function pageVersions(bindings: Binding[], pool: Pool) {
+  const ids = (kind: Binding['refKind']) => new Set(bindings.filter((b) => b.refKind === kind).map((b) => b.refId));
+  const issues = ids('jira_issue');
+  const versions = ids('jira_version');
+  const projects = new Set([...pool.items.filter((i) => issues.has(i.id)).map((i) => i.projectKey), ...pool.versions.filter((v) => versions.has(v.id)).map((v) => v.projectKey)]);
+  return pool.versions.filter((v) => projects.has(v.projectKey));
 }
 
 export async function reverifyClaims(deps: Deps, claimIds: string[], nowIso: string, actor: string | null, trigger = 'reverify'): Promise<Reverified[]> {
   const { store, jira } = deps;
   const claims = await store.getClaims(Array.from(new Set(claimIds)));
   if (!claims.length) return [];
-  const bindings = await store.listBindingsFor(claims.map((c) => c.id));
+  // Every claim on the affected pages, for the context; only the requested ones are verified and written.
+  const pages = Array.from(new Set(claims.map((c) => c.contentId)));
+  const onPage = new Map<string, string[]>();
+  for (const page of pages) onPage.set(page, (await store.listClaims(page)).map((c) => c.id));
+  const bindings = await store.listBindingsFor(Array.from(new Set([...claims.map((c) => c.id), ...Array.from(onPage.values()).flat()])));
   const settings = await store.loadSettings();
   const register = await store.listEvidence();
   const library = await store.listApproved();
   const today = nowIso.slice(0, 10);
 
-  const all: Binding[] = claims.flatMap((c) => bindings.get(c.id) ?? []);
+  const all: Binding[] = Array.from(bindings.values()).flat();
   const pool = await buildPool(jira, { items: [], bindings: all, register, library });
+  const versionsFor = new Map(
+    pages.map((page) => [page, pageVersions((onPage.get(page) ?? []).flatMap((id) => refreshAutoVersionBindings(bindings.get(id) ?? [], pool.items)), pool)]),
+  );
 
   const out: Reverified[] = [];
   for (const rec of claims) {
@@ -36,7 +63,7 @@ export async function reverifyClaims(deps: Deps, claimIds: string[], nowIso: str
     const b = refreshAutoVersionBindings(stored, pool.items);
     if (!sameBindings(stored, b)) await store.replaceBindings(rec.id, b);
     const bundle = bundleFromBindings(b, pool);
-    const result = verify(claimFromRecord(rec), bundle, buildCtx(settings, today, pool.versions, rec.sentence));
+    const result = verify(claimFromRecord(rec), bundle, buildCtx(settings, today, versionsFor.get(rec.contentId) ?? [], rec.sentence));
     const evidenceJson = packEvidence(annotateLines(result.evidenceLines, bundle), result.suggestion);
     const rewrite = result.rewrite ?? null;
     const verdictChanged = rec.verdict !== result.verdict;
@@ -54,7 +81,16 @@ export async function reverifyClaims(deps: Deps, claimIds: string[], nowIso: str
     if (verdictChanged) {
       await store.insertEvent({ at: nowIso, kind: 'verdict_changed', claimId: rec.id, contentId: rec.contentId, detail: { claim: rec.claimText, from: rec.verdict, to: result.verdict, trigger }, actor });
     }
-    out.push({ id: rec.id, before: rec.verdict, after: result.verdict, changed });
+    out.push({
+      id: rec.id,
+      contentId: rec.contentId,
+      before: rec.verdict,
+      after: result.verdict,
+      changed,
+      textChanged: verdictChanged || rec.reason !== result.reason || rec.rewrite !== rewrite,
+      reason: result.reason,
+      rewrite,
+    });
   }
   return out;
 }

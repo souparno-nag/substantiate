@@ -108,4 +108,15 @@ describe('reverifyClaims (no LLM, Jira read asApp)', () => {
     await reverifyClaims(f.deps, [a.id], LATER, null);
     expect(f.byText(a.claimText)).toMatchObject({ state: 'with_legal', legalIssueKey: 'LEG-2', inlineCommentId: '9', verdict: 'supported' });
   });
+
+  it('keeps the current release in the context when a register-only benchmark claim is re-verified alone', async () => {
+    const f = await checked();
+    const bench = f.byText('Exports run 2× faster than before.');
+    f.bindings.set(bench.id, [{ refKind: 'evidence', refId: 'ev-bench', source: 'user' }]); // Change evidence → Register only
+    await reverifyClaims(f.deps, ids(f), LATER, null);
+    expect(f.byText(bench.claimText).reason).toContain('the current release is Acme 4.1');
+    const out = await reverifyClaims(f.deps, [bench.id], LATER, null);
+    expect(out).toHaveLength(1);
+    expect(f.byText(bench.claimText).reason).toContain('the current release is Acme 4.1');
+  });
 });
