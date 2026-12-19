@@ -22,4 +22,4 @@
 ## Known limits
 
 - UI Kit `Button` has no `aria-label`. Each card's action row is a `ButtonGroup` labelled "Actions for '{claim}'", and cards keep reading order equal to visual order (brief §11.7). Per-button labels like "Apply wording to '…'" exist in `panelCopy.actionLabel` but can't be attached to the buttons.
-- Not verifiable without the site: UI Kit `Modal` inside the byline dialog, `rovo.open` from the byline, whether pinning an inline comment adds a page version, `dynamicProperties` refreshing after the dialog closes, `labels` on the legal project's create screen.
+- Checked on the site (19 Dec): UI Kit `Modal` inside the byline dialog works, `rovo.open` works from the byline, pinning and applying don't trigger "page changed", the byline title updates, and `labels` is accepted on the legal project's create screen.
