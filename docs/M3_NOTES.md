@@ -10,6 +10,11 @@ At risk, Library, Evidence, Activity, Settings (with the Load sample card). "Run
 - Saving a register entry matches the register again for claims where nobody picked evidence, then re-verifies those and the claims already bound to the entry.
 - Evidence stays open to everyone; edits show in Activity.
 
+## Carried forward
+
+- **M5:** the library evidence line is built in the engine as "Approved by {approvedBy} on {date}", where `approvedBy` is an account id and the date is the UTC day. Before approvals exist, render the name with `User` and the date with `localDate`.
+- Dates written into Jira work items and Confluence comments are stored text and stay as the UTC day.
+
 ## Known gaps
 
 - **No admin restriction on Settings or the register** (brief §5, §24). Settings changes are logged in Activity (who, which keys, old → new). Checked in the docs on 19 Dec:
