@@ -247,12 +247,19 @@ export async function visibleProjectKeys(keys: string[]): Promise<Set<string>> {
   return out;
 }
 
+/**
+ * Gone or not permitted: the evidence really isn't there. Anything else (429, 5xx) must throw, so a background
+ * re-check is retried instead of reporting a release as missing.
+ */
+const unreadable = (status: number): boolean => status === 403 || status === 404;
+
 /** All versions of the given projects (asApp). A project that can't be read is skipped. */
 export async function getProjectVersions(keys: string[]): Promise<JiraVersion[]> {
   const out: JiraVersion[] = [];
   for (const k of keys) {
     const res = await api.asApp().requestJira(route`/rest/api/3/project/${k}/versions`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) continue;
+    if (unreadable(res.status)) continue;
+    if (!res.ok) throw new JiraError(res.status, 'project versions');
     const list = (await res.json()) as Array<{ id: string; name: string; released?: boolean; releaseDate?: string }>;
     for (const v of list) out.push({ id: String(v.id), name: v.name, projectKey: k, released: !!v.released, releaseDate: v.releaseDate ?? null });
   }
@@ -264,11 +271,13 @@ export async function getVersionsByIds(ids: string[]): Promise<JiraVersion[]> {
   const keyById = new Map<string, string>();
   for (const id of ids) {
     const res = await api.asApp().requestJira(route`/rest/api/3/version/${id}`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) continue;
+    if (unreadable(res.status)) continue;
+    if (!res.ok) throw new JiraError(res.status, 'version');
     const v = (await res.json()) as { id: string; name: string; released?: boolean; releaseDate?: string; projectId?: number };
     let key = keyById.get(String(v.projectId));
     if (!key && v.projectId !== undefined) {
       const p = await api.asApp().requestJira(route`/rest/api/3/project/${String(v.projectId)}`, { headers: { Accept: 'application/json' } });
+      if (!p.ok && !unreadable(p.status)) throw new JiraError(p.status, 'project');
       if (p.ok) key = ((await p.json()) as { key: string }).key;
       if (key) keyById.set(String(v.projectId), key);
     }
