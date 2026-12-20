@@ -1,36 +1,104 @@
-# Forge Hello World
+# Substantiate
 
-This project contains a Forge app written in Javascript that displays `Hello World!` in a Confluence global page.
+**When marketing gets ahead of engineering, Substantiate catches it.**
 
-See [developer.atlassian.com/platform/forge/](https://developer.atlassian.com/platform/forge) for documentation and tutorials explaining Forge.
+Substantiate is a Forge app for marketing and legal teams. It finds the factual claims in your Confluence copy
+("available now", "2× faster", "SOC 2 certified", "trusted by 500+ teams", "carbon neutral") and checks each one against
+evidence your company already has: releases in Jira, and the certificates, benchmarks and counts in its evidence register.
 
-## Requirements
+1. **AI finds claims; fixed rules decide.** A language model spots the claims. Published rules ([docs/RULES.md](docs/RULES.md))
+   compare each one with the evidence and give one of six results, always with the evidence and its date.
+2. **Evidence has tripwires.** When a release slips or a certificate expires, every page that relies on it is re-checked
+   and the page's owner is told.
+3. **Legal only sees what's new or risky.** Approved wording goes into a library, tied to its evidence. Approval never
+   overrides evidence: if the evidence changes, the claim is flagged again.
 
-See [Set up Forge](https://developer.atlassian.com/platform/forge/set-up-forge/) for instructions to get set up.
+> **Not legal advice.** Substantiate is an automated check against evidence on file. "Supported" means "matches the evidence
+> on file", not "cleared". Legal makes the call.
 
-## Quick start
+Built for Codegeist 2026, category Apps for Business Teams.
 
-- Modify your app frontend by editing the `src/frontend/index.jsx` file.
+## Screenshots
 
-- Modify your app backend by editing the `src/resolvers/index.js` file to define resolver functions. See [Forge resolvers](https://developer.atlassian.com/platform/forge/runtime-reference/custom-ui-resolver/) for documentation on resolver functions.
+<!-- TODO before submitting: add the images and remove this comment.
+![Seven checked claims on the sample launch page](docs/images/panel.png)
+![A footer comment after a release moved](docs/images/tripwire.png)
+![The claims ledger: Library with a claim waiting for legal](docs/images/ledger.png)
+![Claims Counsel answering in Rovo chat](docs/images/claims-counsel.png)
+-->
 
-- Build and deploy your app by running:
+*Coming with the submission: the claims panel, a tripwire comment, the ledger and Claims Counsel.*
+
+## Try it
+
+Install link, sample data and a 15-minute walkthrough: **[docs/JUDGES.md](docs/JUDGES.md)**.
+
+1. Install into Confluence, then connect Jira.
+2. Apps → Substantiate → Settings → **Load sample launch**.
+3. Open "Acme Notes launch copy (sample)" and click **Check claims**.
+
+## Use it from Rovo and other AI tools
+
+- **Claims Counsel**, a Rovo agent, checks a page or pasted copy, lists approved wording and sends claims to legal.
+- **Your own Rovo Studio agents** can use five read-only tools.
+- **Outside MCP clients** can use the same tools once an admin allows it. The open-source skill
+  [integrations/mcp-skill/SKILL.md](integrations/mcp-skill/SKILL.md) teaches an AI writer to check copy before finishing it.
+
+## Where the platform is used
+
+| Feature | Where |
+|---|---|
+| Confluence byline item and global page (UI Kit) | `src/frontend/byline.tsx`, `src/frontend/ledger.tsx` |
+| Rovo agent, skill and six actions | `manifest.yml`, `agent/prompt.txt`, `skills/`, `src/actions/` |
+| `rovo:mcp` with five tools, and an open-source skill | `manifest.yml`, `integrations/mcp-skill/SKILL.md` |
+| Teamwork Graph: page owners | `src/atlassian/twg.ts` |
+| Forge LLMs with a forced tool call | `src/atlassian/llm.ts`, `src/engine/extract.ts` |
+| Forge SQL, with an index from evidence to claims | `src/data/bindings.ts`, `src/data/migrations.ts` |
+| Jira events, scheduled triggers and queues | `src/jobs/` |
+| One installation across Confluence and Jira | `app.compatibility` in `manifest.yml` |
+| No egress: nothing leaves Atlassian | no `permissions.external` in `manifest.yml` |
+
+## How it works
+
 ```
+Check claims → read the page → find claims (LLM + patterns) → match evidence → apply the rules → cards
+                                                                  ↑
+Jira event, or the five-minute sweep → which claims use this evidence? → re-check → footer comment
+```
+
+The page panel, the Rovo actions and the MCP tools share one engine, `src/engine/`. It is plain TypeScript: no network, no
+clock and no Forge imports. If the model is unavailable or the daily limit is reached, pattern matching still finds the
+common claims.
+
+## Limitations
+
+- Six kinds of claim: availability, release timing, performance, security standards, customer numbers and ratings, and
+  environmental. Anything else is ignored.
+- A project's "current version" is its highest released Jira version.
+- Regions are one setting for the whole site (EU and US by default, aimed at EU consumers).
+- The rules are simplified summaries of public sources, for flagging, not for legal conclusions.
+- Pages over 20,000 characters are checked up to that point, and the panel says so.
+- **Settings and the evidence register are open to everyone who can open the app.** Changes are logged under Activity.
+- English text in Confluence pages only: no images, PDFs or websites.
+- A release that is deleted, merged or archived sends no event; the five-minute sweep picks it up.
+
+## Develop
+
+Needs Node.js and the [Forge CLI](https://developer.atlassian.com/platform/forge/set-up-forge/).
+
+```
+npm install
+npm test             # engine, rules, flows and actions, with no network
+npm run typecheck
+forge lint
+forge register       # once, to create your own app id
 forge deploy
+forge install        # Confluence first, then run it again for Jira
 ```
 
-- Install your app in an Atlassian site by running:
-```
-forge install
-```
+More: [how the rules work](docs/RULES.md) · [how AI was used to build this](docs/AI_USAGE.md) ·
+[project brief](docs/PROJECT_BRIEF.md)
 
-- Develop your app by running `forge tunnel` to proxy invocations locally:
-```
-forge tunnel
-```
+## Licence
 
-### Notes
-- Use the `forge deploy` command when you want to persist code changes.
-- Use the `forge install` command when you want to install the app on a new site.
-- Once the app is installed on a site, the site picks up the new app changes you deploy without needing to rerun the install command.
-
+[MIT](LICENSE). "Acme Notes" and everything about it is fictional.
