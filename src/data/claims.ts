@@ -148,3 +148,10 @@ export async function decideClaim(id: string, state: ClaimState, libraryId: stri
 export async function reopenClaim(id: string): Promise<void> {
   await exec("UPDATE claims SET state = 'open', legal_issue_key = NULL, library_id = NULL WHERE id = ?", [id]);
 }
+
+/** The claims an approval covers: those bound to it, and those whose work item it was approved from. */
+export async function claimsApprovedBy(libraryId: string, legalIssueKey: string | null): Promise<ClaimRecord[]> {
+  return (
+    await query<Record<string, unknown>>('SELECT * FROM claims WHERE library_id = ? OR (legal_issue_key = ? AND state IN (\'approved\', \'approved_rewrite\'))', [libraryId, legalIssueKey])
+  ).map(claimFromRow);
+}

@@ -432,6 +432,36 @@ export const footerCopy = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// Legal loop (brief 11.6, done in the Library tab). The comments go on the legal review work item.
+// ---------------------------------------------------------------------------
+export const reviewCopy = {
+  heading: 'Waiting for legal',
+  empty: 'Nothing waiting for legal.',
+  intro: 'Decisions are recorded as a comment on the Jira work item, in your name. If you cannot comment there, nothing changes.',
+  approveWritten: 'Approve as written',
+  approveSuggested: 'Approve suggested wording',
+  reject: 'Reject',
+  notePlaceholder: 'Optional note, added to the Jira comment',
+  approved: (key: string | number) => `Approved. ${key} has the comment.`,
+  approvedSuggested: (key: string | number) => `Suggested wording approved. ${key} has the comment; the page is unchanged.`,
+  rejected: (key: string | number) => `Rejected. ${key} has the comment.`,
+  notMoved: (key: string | number) => `${key} could not be moved to Done; move it by hand.`,
+  notWaiting: 'This claim is no longer waiting for legal.',
+  changed: 'This claim changed since you opened it. Refresh and look again.',
+  cannotComment: (key: string | number) => `Couldn't comment on ${key}. You may not have permission, so nothing was changed.`,
+  commentApproved: (claim: string | number) => `Substantiate: approved as written: “${claim}”`,
+  commentSuggested: (claim: string | number, wording: string | number) => `Substantiate: approved suggested wording for “${claim}”: “${wording}”`,
+  commentRejected: (claim: string | number) => `Substantiate: rejected: “${claim}”`,
+  commentNote: (note: string | number) => `Note: ${note}`,
+  commentRetired: (wording: string | number) => `Substantiate: retired the approved wording “${wording}”`,
+  retire: 'Retire',
+  retireConfirm: (wording: string | number) => `Retire the approval of “${wording}”? Claims approved with it go back to open and can be sent to legal again.`,
+  retireConfirmButton: 'Yes, retire',
+  retired: (n: string | number) => `Approval retired. ${plural(n, 'claim')} reopened.`,
+  notApproved: 'That wording is not approved any more.',
+} as const;
+
+// ---------------------------------------------------------------------------
 // Claims ledger (brief 11.5)
 // ---------------------------------------------------------------------------
 export const ledgerCopy = {

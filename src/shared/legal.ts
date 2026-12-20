@@ -1,6 +1,9 @@
-import { legalCopy } from '../copy/strings';
+import { legalCopy, reviewCopy } from '../copy/strings';
 import type { CardDTO } from './panel';
+import { flattenAdf } from '../engine/adf';
 import { fmtDate } from '../engine/dates';
+import { extractClaims } from '../engine/extract';
+import type { Binding, ClaimType, LibraryEntry } from '../engine/types';
 
 // Send to legal: the Jira work item (brief 7.3 flow 5, 12.2). Built from the card the user saw, so hidden evidence stays hidden.
 
@@ -50,3 +53,35 @@ export function legalDescription(i: LegalInput): { type: 'doc'; version: 1; cont
   if (i.note) content.push(heading(legalCopy.noteHeading), para(text(i.note)));
   return { type: 'doc', version: 1, content };
 }
+
+// ---------- the decision (brief 11.6) ----------
+export type Decision = 'written' | 'suggested' | 'reject';
+
+/**
+ * What an approval keeps: the work item, the register entries and versions a person picked. Versions that were only
+ * read from a work item's fix versions are left out, so the approved wording follows the item when they move.
+ */
+export function libraryBindings(bindings: Binding[]): LibraryEntry['bindings'] {
+  const kept = bindings.filter((b) =>
+    b.refKind === 'jira_issue' || (b.refKind === 'jira_version' && b.source === 'user') || (b.refKind === 'evidence' && b.refId !== 'none'),
+  );
+  return Array.from(new Map(kept.map((b) => [`${b.refKind}:${b.refId}`, { refKind: b.refKind, refId: b.refId }])).values());
+}
+
+/** The claim type the detectors give a suggested wording ("available now" rewritten to "coming in" becomes timing). */
+export function wordingType(wording: string, today: string, fallback: ClaimType): ClaimType {
+  const flat = flattenAdf({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: wording }] }] });
+  return extractClaims(flat, { mode: 'basic', today })[0]?.type ?? fallback;
+}
+
+/** The Jira comment that records a decision. */
+export function decisionComment(decision: Decision, claim: string, wording: string | null, note: string | null): { type: 'doc'; version: 1; content: AdfNode[] } {
+  const first =
+    decision === 'written' ? reviewCopy.commentApproved(claim) : decision === 'suggested' ? reviewCopy.commentSuggested(claim, wording ?? '') : reviewCopy.commentRejected(claim);
+  return commentDoc(first, note ? reviewCopy.commentNote(note) : null);
+}
+export const commentDoc = (...lines: Array<string | null>): { type: 'doc'; version: 1; content: AdfNode[] } => ({
+  type: 'doc',
+  version: 1,
+  content: lines.filter((l): l is string => !!l).map((l) => para(text(l))),
+});
