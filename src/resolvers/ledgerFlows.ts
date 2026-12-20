@@ -249,7 +249,9 @@ export function eventText(e: Pick<EventRecord, 'kind' | 'detail'>): string {
     case 'sent_to_legal':
       return t.sent_to_legal(claim, str(d.issue));
     case 'approved':
-      return t.approved(claim);
+      return d.as === 'suggested' ? t.approved_suggested(claim, str(d.wording)) : t.approved(claim);
+    case 'retired':
+      return t.retired(str(d.wording));
     case 'rejected':
       return t.rejected(claim);
     case 'rewrite_applied':

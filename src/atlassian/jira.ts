@@ -361,3 +361,17 @@ export async function visibleVersionIds(ids: string[]): Promise<Set<string>> {
   }
   return out;
 }
+
+// ---- Legal decisions (asUser: Jira's own permissions decide who may approve) ----
+export async function addComment(issueKey: string, adf: unknown): Promise<void> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ body: adf }) });
+  if (!res.ok) throw new JiraError(res.status, 'comment');
+}
+
+/** Links to the work items the user can see (a missing key is simply absent). */
+export async function issueUrls(keys: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!keys.length) return out;
+  for (const i of await bulkFetch('user', keys, ['summary'])) if (i.self) out.set(i.key, `${new URL(i.self).origin}/browse/${i.key}`);
+  return out;
+}

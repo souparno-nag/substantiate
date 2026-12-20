@@ -14,6 +14,11 @@ import { enqueueTripwires } from '../jobs/queue';
 import { reverifyClaims } from '../jobs/reverify';
 import { describeError } from '../shared/errors';
 import * as ledger from './ledgerFlows';
+import * as legal from './legalFlows';
+import type { LegalPorts } from './legalFlows';
+import { randomUUID } from 'crypto';
+import { claimsApprovedBy, decideClaim, getClaim, listWithLegal, reopenClaim, setState } from '../data/claims';
+import { getLibraryByIds, insertApproval, retireApproval } from '../data/library';
 import type { LedgerPorts } from './ledgerFlows';
 import type { EvidenceForm } from '../shared/evidenceForm';
 import type { Settings } from '../shared/settings';
@@ -69,6 +74,37 @@ export function portsFor(): LedgerPorts {
   };
 }
 
+function legalPorts(): LegalPorts {
+  const deps = realDeps();
+  return {
+    now: () => new Date().toISOString(),
+    newId: randomUUID,
+    store: {
+      listWithLegal,
+      getClaim,
+      decideClaim,
+      setState: (id, state) => setState(id, state),
+      reopenClaim,
+      listBindingsFor,
+      replaceBindings,
+      insertApproval,
+      getLibraryByIds,
+      retireApproval,
+      claimsApprovedBy: (entry) => claimsApprovedBy(entry.id, entry.legalIssueKey ?? null),
+      insertEvent,
+    },
+    confluence: { getPageMeta: (id) => confluence.getPageMeta(id).catch(() => null), getPageTitles: confluence.getPageTitles },
+    jira: {
+      visibleIssueIds: jira.visibleIssueIds,
+      visibleProjectKeys: jira.visibleProjectKeys,
+      issueUrls: jira.issueUrls,
+      addComment: jira.addComment,
+      moveToDone: async (key) => !!(await jira.moveToCategory(key, 'done')),
+    },
+    reverify: (ids, actor) => reverifyClaims(deps, ids, new Date().toISOString(), actor),
+  };
+}
+
 /** Wraps a handler so an unexpected error becomes a short message (no page text in logs). */
 async function guarded<T>(name: string, f: () => Promise<T>): Promise<T | { ok: false; error: string }> {
   try {
@@ -95,6 +131,11 @@ export function defineLedger(resolver: Resolver): void {
     guarded('runTripwires', async () => ({ ok: true as const, ...(await ledger.runTripwires(portsFor(), actorOf(context))) })),
   );
   resolver.define('ledgerLibrary', () => guarded('ledgerLibrary', async () => ({ ok: true as const, rows: await ledger.libraryRows(portsFor()) })));
+  resolver.define('legalQueue', () => guarded('legalQueue', async () => ({ ok: true as const, rows: await legal.legalQueue(legalPorts()) })));
+  resolver.define('decideClaim', ({ payload, context }) => guarded('decideClaim', () => legal.decide(legalPorts(), (payload ?? {}) as legal.DecisionInput, actorOf(context))));
+  resolver.define('retireApproval', ({ payload, context }) =>
+    guarded('retireApproval', () => legal.retire(legalPorts(), (payload as { id?: unknown })?.id, actorOf(context))),
+  );
   resolver.define('ledgerEvidence', () => guarded('ledgerEvidence', async () => ({ ok: true as const, entries: await listEvidence() })));
   resolver.define('saveRegisterEntry', ({ payload, context }) => {
     const p = (payload ?? {}) as { id?: unknown; form?: Partial<EvidenceForm> };
