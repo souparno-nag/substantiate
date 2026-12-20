@@ -572,7 +572,7 @@ CREATE TABLE IF NOT EXISTS claims (
   rewrite VARCHAR(500) NULL,
   library_id VARCHAR(36) NULL,
   inline_comment_id VARCHAR(40) NULL,   -- "failed" if anchoring failed
-  state VARCHAR(16) NOT NULL,           -- open | fixed | dismissed | with_legal | approved | rejected
+  state VARCHAR(16) NOT NULL,           -- open | fixed | dismissed | with_legal | approved | approved_rewrite | rejected
   legal_issue_key VARCHAR(40) NULL,
   checked_at DATETIME NOT NULL,
   verdict_changed_at DATETIME NULL,
@@ -606,7 +606,7 @@ CREATE TABLE IF NOT EXISTS library (
 CREATE TABLE IF NOT EXISTS events (
   id VARCHAR(36) PRIMARY KEY,
   at DATETIME NOT NULL,
-  kind VARCHAR(32) NOT NULL,            -- check_done | verdict_changed | evidence_changed | sent_to_legal | approved | rejected | rewrite_applied | comment_posted | settings_changed
+  kind VARCHAR(32) NOT NULL,            -- check_done | verdict_changed | evidence_changed | sent_to_legal | approved | rejected | retired | rewrite_applied | comment_posted | settings_changed
   claim_id VARCHAR(36) NULL,
   content_id VARCHAR(40) NULL,
   detail_json TEXT NULL,
@@ -888,6 +888,8 @@ UI Kit everywhere (`render: native`, `@forge/react` 11+), so it looks native and
 ### 11.6 Legal review panel (Jira issueContext)
 
 The claim card (read-only) plus Approve as written · Approve suggested wording · Reject, and a note field. Approve adds a library entry, sets the claim's state, adds a Jira comment and moves the item to a Done-category status if a transition exists.
+
+**As built (§24, 20 Dec):** the Jira panel was cut (§17), so this is the "Waiting for legal" section at the top of the ledger's Library tab, with the same three decisions and a note.
 
 ### 11.7 Accessibility
 
@@ -1325,6 +1327,15 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 
 | 20 Dec | `app.compatibility`: Confluence required, Jira optional | On the site the tripwire found no claims for Jira events: the Jira installation had its own empty database. The docs carry no release-stage label; adopted anyway (developer), to be tested through an installation link |
 | 20 Dec | A five-minute sweep re-checks every claim with bound evidence; the hourly job only runs migrations | A safety net that doesn't depend on Jira events |
+
+| 20 Dec | Approve / Reject live in a "Waiting for legal" section of the Library tab | The Jira panel was cut |
+| 20 Dec | The Jira comment is posted as the reviewer before anything else; if it fails nothing changes. Self-approval is allowed | Jira's permissions decide who may approve; judges and the demo use one account, and the library shows who approved |
+| 20 Dec | New claim state `approved_rewrite` for "Approve suggested wording": the library gets the suggestion, the page is not edited, the card offers that wording with Apply. It is counted by its verdict, never as a rejection | The words on the page were not approved |
+| 20 Dec | A library entry keeps the work item, register entries and hand-picked versions, not versions read from fix versions | Otherwise approved wording stays tied to the old release after a move |
+| 20 Dec | Library matching also compares the claim's whole sentence; an entry with no evidence bindings keeps the approval but does not stop Jira and register matching (10.3) | The model may quote part of an approved sentence; wording approved without evidence must still pick up evidence added later |
+| 20 Dec | "Retire" on approved wording (same Jira check): its claims go back to open and can be sent again; new event kind `retired` | Approvals made while testing must be clearable |
+| 20 Dec | After Apply wording, "Check again" reads the page again instead of using the 24-hour cache | The check follows our own edit's version, so the new sentence was never read |
+| 20 Dec | Restore after Dismiss returns a claim to its legal state | It became `open` with a work item attached, so it could be neither decided nor sent again |
 
 ## 25. Sources
 
