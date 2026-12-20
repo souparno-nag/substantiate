@@ -1337,6 +1337,15 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 20 Dec | After Apply wording, "Check again" reads the page again instead of using the 24-hour cache | The check follows our own edit's version, so the new sentence was never read |
 | 20 Dec | Restore after Dismiss returns a claim to its legal state | It became `open` with a work item attached, so it could be neither decided nor sent again |
 
+| 21 Dec | `check-text-claims` runs the page check's own find, bind and verify code; only the Jira permissions (the user's) and the storage differ | One engine, so a claim can't get two answers |
+| 21 Dec | Action JSON keeps the §12.2 shape and adds optional fields: `suggestion`, `status`, `page`, `changedOn`, `previousVerdict`, `changedBecause`, `approvedOn`; `find-evidence` returns `evidence` instead of `claims`. Notices (truncated, cap, basic mode) go in `note`, before the not-legal-advice line | The four starters ask about approvals and changes; assistants read `note` |
+| 21 Dec | The model call in an action is given up after 12 s, then a basic check runs | Actions are stopped at 25 s; an answer beats a timeout |
+| 21 Dec | A text check that can't read Jira still answers and says so; a page check still fails | A page check stores verdicts, a text check doesn't |
+| 21 Dec | `claims-at-risk` sorts by newest change (§12.2); the At risk tab keeps Not supported first | Starter 4 asks what changed |
+| 21 Dec | The platform's consent error passes through every handler | Caught, it read "That did not work" and nobody was asked for access |
+| 21 Dec | Teamwork Graph owners get four seconds; errors, empty and slow answers fall back to the page's `ownerId` | Never block a check |
+| 21 Dec | Noted: Forge limits apps that aren't paid Marketplace apps to $1.00 of LLM use per hour across all installations (changelog, 16 Dec). No code change: basic mode covers it; `docs/JUDGES.md` mentions it | Judges share that quota |
+
 ## 25. Sources
 
 Hackathon and platform:
