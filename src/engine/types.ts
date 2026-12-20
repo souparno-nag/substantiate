@@ -175,4 +175,6 @@ export interface LibraryEntry {
   status: 'approved' | 'retired';
   approvedBy?: string | null;
   approvedAt?: string | null;
+  /** The legal review work item that approved it. */
+  legalIssueKey?: string | null;
 }

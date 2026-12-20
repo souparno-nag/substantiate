@@ -149,6 +149,22 @@ describe('data layer statements (parameter counts are checked by the guard)', ()
   });
 });
 
+describe('legal loop reads and writes', () => {
+  it('decides only a waiting claim, and stores approvals with their bindings', async () => {
+    await claims.decideClaim('c', 'approved_rewrite', null);
+    expect(calls[0].statement).toContain("AND state = 'with_legal'");
+    await claims.listWithLegal();
+    await claims.reopenClaim('c');
+    await library.insertApproval({ id: 'l', canonicalText: 't', claimType: 'timing', subject: null, bindings: [{ refKind: 'jira_issue', refId: '1' }], approvedBy: 'u', approvedAt: NOW, legalIssueKey: 'LEG-1', notes: null });
+    expect(calls[3].params).toEqual(['l', 't', 'timing', null, '[{"ref_kind":"jira_issue","ref_id":"1"}]', 'u', '2026-12-20 10:00:00', 'LEG-1', null]);
+    expect(await library.retireApproval('l')).toBe(true);
+    expect(await library.getLibraryByLegalKeys([])).toEqual([]);
+    await library.getLibraryByLegalKeys(['LEG-1']);
+    canned = [{ id: 'e', at: '2026-12-20 10:00:00', kind: 'approved', detail_json: '{"issue":"LEG-1"}' }];
+    expect((await events.listDecisions('c'))[0].detail).toEqual({ issue: 'LEG-1' });
+  });
+});
+
 describe('tripwire reads and writes', () => {
   it('the sweep reads every claim with bound evidence that is still on a page', async () => {
     canned = [{ id: 'a' }, { id: 'b' }];

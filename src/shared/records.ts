@@ -2,7 +2,8 @@ import type { Facts, ClaimType, FlatDoc, Verdict } from '../engine/types';
 
 // Row shapes shared by the data layer, resolvers and pure helpers (brief 8).
 
-export type ClaimState = 'open' | 'fixed' | 'dismissed' | 'with_legal' | 'approved' | 'rejected';
+/** `approved_rewrite`: legal approved the suggested wording, not the wording on the page (brief 24). 16 characters, the column's limit. */
+export type ClaimState = 'open' | 'fixed' | 'dismissed' | 'with_legal' | 'approved' | 'approved_rewrite' | 'rejected';
 export const RESOLVED_STATES: ClaimState[] = ['fixed', 'dismissed'];
 
 export interface ClaimRecord {

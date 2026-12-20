@@ -4,7 +4,7 @@ import { fromDb, toDb } from '../shared/time';
 import { limitTo } from './guard';
 import { query, exec } from './sql';
 
-export type EventKind = 'check_done' | 'verdict_changed' | 'evidence_changed' | 'sent_to_legal' | 'approved' | 'rejected' | 'rewrite_applied' | 'comment_posted' | 'settings_changed';
+export type EventKind = 'check_done' | 'verdict_changed' | 'evidence_changed' | 'sent_to_legal' | 'approved' | 'rejected' | 'retired' | 'rewrite_applied' | 'comment_posted' | 'settings_changed';
 
 export interface EventRecord {
   id: string;
@@ -87,4 +87,11 @@ export async function countEventsByKind(): Promise<KindCount[]> {
     [],
   );
   return rows.map((r) => ({ kind: r.kind, total: Number(r.total), siteWide: Number(r.site_wide) }));
+}
+
+/** A claim's legal decisions, newest first: what Restore returns a dismissed claim to. */
+export async function listDecisions(claimId: string): Promise<EventRecord[]> {
+  return (
+    await query<Record<string, unknown>>(`SELECT * FROM events WHERE claim_id = ? AND kind IN ('approved', 'rejected') ORDER BY at DESC ${limitTo(10)}`, [claimId])
+  ).map(toEvent);
 }

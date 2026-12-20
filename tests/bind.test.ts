@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bindClaim, bundleFromBindings, chooseJiraCandidate, jaccard, registerMatches, tokens } from '../src/engine/bind';
+import { flattenAdf } from '../src/engine/adf';
+import { extractClaims } from '../src/engine/extract';
 import { acmeState } from './fixtures/bundles';
 import { item, mkClaim, reg } from './helpers/make';
 import type { LibraryEntry } from '../src/engine/types';
@@ -38,6 +40,20 @@ describe('bindClaim order', () => {
     expect(r.via).toBe('user');
     expect(r.bindings).toEqual([{ refKind: 'jira_issue', refId: '9', source: 'user' }]);
   });
+  it('2. wording approved without evidence keeps the approval and still matches the register', () => {
+    const teams = extractClaims(flattenAdf({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Trusted by 500+ teams worldwide.' }] }] }), { mode: 'basic', today: '2026-12-20' })[0];
+    const bare: LibraryEntry = { id: 'L2', canonicalText: teams.claimText, claimType: 'social_proof', status: 'approved', bindings: [] };
+    const r = bindClaim(teams, { library: [bare], register: acmeState('initial').register });
+    expect(r.bindings.map((b) => `${b.refKind}:${b.refId}:${b.source}`)).toEqual(['library:L2:library', 'evidence:ev-teams:auto']);
+  });
+
+  it('2. the approved wording matches when it is the whole sentence around a shorter quote', () => {
+    const lib: LibraryEntry = { id: 'L3', canonicalText: 'Smart Export is coming in February 2027.', claimType: 'timing', status: 'approved', bindings: [{ refKind: 'jira_issue', refId: '20001' }] };
+    const claim = { ...avail, type: 'timing' as const, claimText: 'coming in February 2027', sentence: 'Smart Export is coming in February 2027.' };
+    expect(bindClaim(claim, { library: [lib] }).via).toBe('library');
+    expect(bindClaim({ ...claim, sentence: 'Smart Export is coming in February 2027 for everyone.' }, { library: [lib] }).via).toBe('none');
+  });
+
   it('2. an approved library entry with the same normalised text', () => {
     const lib: LibraryEntry = {
       id: 'L1', canonicalText: 'Smart Export is AVAILABLE now, on all plans!', claimType: 'availability', status: 'approved',

@@ -95,22 +95,18 @@ export function bindClaim(claim: Claim, input: BindInput): BindResult {
   // 1. user bindings
   if (input.priorUserBindings?.length) return { bindings: input.priorUserBindings, via: 'user', candidates: [] };
 
-  // 2. library
-  const norm = normaliseText(claim.claimText);
-  const lib = (input.library ?? []).find((l) => l.status === 'approved' && l.claimType === claim.type && normaliseText(l.canonicalText) === norm);
-  if (lib) {
-    return {
-      via: 'library',
-      candidates: [],
-      bindings: [
-        ...lib.bindings.map((b): Binding => ({ refKind: b.refKind, refId: b.refId, source: 'library' })),
-        { refKind: 'library', refId: lib.id, source: 'library' },
-      ],
-    };
+  // 2. library. The whole sentence counts too: approved suggested wording is a sentence, and the model may quote
+  //    only part of it. Exact equality either way, so nothing wider than the approved words ever matches.
+  const norm = [normaliseText(claim.claimText), normaliseText(claim.sentence)];
+  const lib = (input.library ?? []).find((l) => l.status === 'approved' && l.claimType === claim.type && norm.includes(normaliseText(l.canonicalText)));
+  const approval: Binding[] = lib ? [{ refKind: 'library', refId: lib.id, source: 'library' }] : [];
+  if (lib?.bindings.length) {
+    return { via: 'library', candidates: [], bindings: [...lib.bindings.map((b): Binding => ({ refKind: b.refKind, refId: b.refId, source: 'library' })), ...approval] };
   }
-
-  const out: Binding[] = [];
-  let via: BindResult['via'] = 'none';
+  // Wording approved without evidence gives no confident binding (10.3): match it like any claim, so evidence
+  // added later is found, and keep the approval.
+  const out: Binding[] = [...approval];
+  let via: BindResult['via'] = lib ? 'library' : 'none';
   let candidates: JiraItem[] = [];
 
   // 3. Jira (availability, timing, performance for the current-version rule)

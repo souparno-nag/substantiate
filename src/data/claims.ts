@@ -133,3 +133,18 @@ export async function listTripwireClaimIds(max = 3000): Promise<string[]> {
   }
   return out;
 }
+
+/** Claims waiting for a legal decision (the Library tab's queue). */
+export async function listWithLegal(): Promise<ClaimRecord[]> {
+  return (await query<Record<string, unknown>>(`SELECT * FROM claims WHERE state = 'with_legal' ORDER BY legal_issue_key ${limitTo(100)}`, [])).map(claimFromRow);
+}
+
+/** Records a legal decision, only if the claim is still waiting: two reviewers can't both decide it. */
+export async function decideClaim(id: string, state: ClaimState, libraryId: string | null): Promise<boolean> {
+  return (await exec("UPDATE claims SET state = ?, library_id = ? WHERE id = ? AND state = 'with_legal'", [state, libraryId, id])) !== 0;
+}
+
+/** After its approval is retired, a claim goes back to open and can be sent to legal again. */
+export async function reopenClaim(id: string): Promise<void> {
+  await exec("UPDATE claims SET state = 'open', legal_issue_key = NULL, library_id = NULL WHERE id = ?", [id]);
+}

@@ -100,5 +100,6 @@ export function libraryFromRow(r: Row): LibraryEntry {
     status: String(r.status) as LibraryEntry['status'],
     approvedBy: s(r.approved_by),
     approvedAt: fromDb(r.approved_at as string | null),
+    legalIssueKey: s(r.legal_issue_key),
   };
 }
