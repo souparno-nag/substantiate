@@ -25,9 +25,6 @@ export const diag = {
 };
 export const sampleParagraph =
   'Smart Export is available now on all plans. Trusted by 500+ teams, it runs 2x faster than before and is SOC 2 certified.';
-export const stub = {
-  ok: 'ok',
-};
 
 // ---------------------------------------------------------------------------
 // Engine copy (brief 9.2, 9.4, 11.8). Positional string/number arguments only, so
@@ -621,4 +618,40 @@ export const ledgerCopy = {
   settingsSaved: 'Settings saved.',
   settingsFailed: "The settings couldn't be saved.",
   fixErrors: 'Check the highlighted fields.',
+} as const;
+
+// ---------------------------------------------------------------------------
+// Rovo actions and MCP tools (brief 12.2). Read by an assistant, which repeats it to a person.
+// ---------------------------------------------------------------------------
+export const actionCopy = {
+  note: 'Automated check against evidence on file. Not legal advice.',
+  draftTitle: 'Draft copy',
+  groupCount: {
+    not_supported: (n: string | number) => `${n} not supported`,
+    attention: (n: string | number) => `${n} need attention`,
+    ok: (n: string | number) => `${n} supported`,
+  },
+  noText: 'Send the marketing copy to check, up to 3,000 characters.',
+  truncated: (max: string | number) => `Only the first ${max} characters of this text were checked. Send the rest separately.`,
+  jiraUnavailable: "Jira couldn't be read for this person, so claims about releases show less evidence than there may be.",
+  hiddenEvidence: "This approved wording rests on evidence in a project you can't view, so it couldn't be checked for you.",
+  unknownRegion: (asked: string | number, used: string | number) => `There are no rules for ${asked} here; checked with ${used} rules.`,
+  shortened: (shown: string | number, total: string | number) => `Showing the first ${shown} of ${total}; the rest didn't fit.`,
+  failed: 'That did not work. Try again in a moment.',
+  noPage: 'Open a Confluence page first, or give a page id.',
+  notChecked: 'Not checked yet; open Check claims on the page.',
+  checkRunning: 'A check is running on this page now. These are the results from before it.',
+  approvedOn: (date: string | number) => `Legal approved this wording on ${date}`,
+  noQuery: 'Name a feature, product, standard or metric to look for.',
+  evidenceFound: (n: string | number, query: string | number) => `${plural(n, 'piece')} of evidence found for '${query}'`,
+  evidenceNone: (query: string | number) =>
+    `Nothing on file matches '${query}'. Evidence could be a Jira release or work item with that name, or an entry in the evidence register (Apps, Substantiate, Evidence).`,
+  approvedCount: (n: string | number) => plural(n, 'approved claim'),
+  approvedMatching: (n: string | number, topic: string | number) => `${plural(n, 'approved claim')} about '${topic}'`,
+  approvedNoMatch: (topic: string | number, n: string | number) => `No approved claim mentions '${topic}'. Showing all ${n}.`,
+  approvedNone: 'No approved claims yet. Claims sent to legal appear here once approved.',
+  atRiskCount: (n: string | number) => `${plural(n, 'claim')} not supported or needing attention`,
+  atRiskMore: (shown: string | number, total: string | number) => `Showing the ${shown} most recently changed of ${total}.`,
+  atRiskNone: 'Nothing at risk on the pages you can see.',
+  legalNeedsPageClaim: 'Only claims checked on a Confluence page can go to legal. Put the copy on a page, open Check claims there, then send it.',
 } as const;
