@@ -469,11 +469,6 @@ app:
   id: ari:cloud:ecosystem::app/<from forge create>
   runtime:
     name: nodejs24.x   # keep whatever forge create generates
-  compatibility:       # one installation and database across both apps (§13.18)
-    confluence:
-      required: true
-    jira:
-      required: false
   rovo:
     tag: subst
     description: Checks marketing claims against Jira and Confluence evidence
@@ -1021,7 +1016,7 @@ Ids are ARIs: page `ari:cloud:confluence:{cloudId}:page/{pageId}`, work item `ar
 16. **Lint and logs:** `forge lint` before every deploy; `forge logs` and `forge tunnel` while developing.
 17. **UI Kit tabs:** every `TabPanel`'s content is mounted in our React tree, whatever `shouldUnmountTabPanelOnChange` says, so data loaded in an effect goes stale. Build only the selected tab (controlled `selected` + `onChange`). Don't render an empty `<Text>`; `Text` requires children.
 
-18. **One database for Jira and Confluence:** Forge SQL is one database per installation. Without `app.compatibility`, installing in Jira and in Confluence makes two installations, and Jira events read an empty database. Declare Confluence required and Jira optional; install in Confluence, then connect Jira.
+18. **Jira and Confluence are two databases:** Forge SQL is one database per installation, and the app is installed once in each. The claims live in the Confluence one, so anything that runs from Jira (its events, and actions or MCP tools called there) reads an empty database. `app.compatibility` would share one installation; not adopted while its release status is unconfirmed (§24).
 
 ## 14. Repo, commands
 
@@ -1320,7 +1315,7 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 20 Dec | A refreshed pinned comment stays masked if it was masked when pinned | A background re-check has no viewer to check visibility for |
 | 20 Dec | `ignoreSelf` is on the Jira trigger only; `forge lint` rejects it for Confluence events, and `on-page-updated` does nothing ("page changed" is a version comparison) | Lint |
 
-| 20 Dec | `app.compatibility`: Confluence required, Jira optional | Found on the site: the tripwire found no claims for Jira events, because the Jira installation had its own empty database |
+| 20 Dec | `app.compatibility` not adopted for now | It would give Jira and Confluence one database (13.18), but the docs don't say it is generally available, or how a site admin who used an installation link connects Jira. A replacement for the Jira event tripwire is to be decided |
 
 ## 25. Sources
 

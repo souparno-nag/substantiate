@@ -35,6 +35,7 @@ To be filled in after the click-through.
 
 **20 Dec, first click-through.** Run tripwires now worked (8 claims). The issue and release events arrived and ran,
 but every one found 0 claims: the app was installed separately in Jira and Confluence, so it had two databases and
-Jira events read the empty one. The fakes have one store, so no test could show it. Fix: `app.compatibility` in the
-manifest (brief §13.18), which needs the app removed from Jira and connected again. At risk "Changed" also showed
-the last background re-check instead of the verdict change; fixed.
+Jira events read the empty one. The fakes have one store, so no test could show it. The fix is **not decided**:
+`app.compatibility` (brief §13.18) could not be confirmed as generally available, or as working for installation-link
+installs (docs checked 20 Dec). At risk "Changed" also showed the last background re-check instead of the verdict
+change; fixed in the code, not yet deployed.
