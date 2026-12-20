@@ -53,3 +53,28 @@ describe('ledger tables send no empty text to UI Kit', () => {
     expect(emptyTexts(doc)).toBe(0);
   });
 });
+
+describe('Waiting for legal', () => {
+  const card = {
+    id: 'c', claimText: 'Smart Export is coming in February.', typeLabel: 'Timing', verdict: 'supported', verdictLabel: 'Supported', lozenge: 'success', icon: 'check',
+    reason: 'R', rewrite: null, checkedAt: NOW, lines: [{ source: 'jira', label: 'ACME-1', value: '', asOf: null, url: null, hidden: false }],
+  };
+  const load = async (rows: unknown[]) =>
+    renderForge(async () => (await import('../src/frontend/components/ledger/Library')).Library, {
+      ledgerLibrary: { ok: true, rows: [] },
+      legalQueue: { ok: true, rows },
+    });
+
+  it('says when nothing is waiting', async () => {
+    expect(texts(await load([]))).toContain('Nothing waiting for legal.');
+  });
+
+  it('shows the claim and its decisions, with suggested approval only when there is a suggestion', async () => {
+    const row = { card, page: { title: 'P', url: null }, issueKey: 'LEG-1', issueUrl: null };
+    const without = await load([row]);
+    expect(emptyTexts(without)).toBe(0);
+    expect(texts(without)).toEqual(expect.arrayContaining(['LEG-1', 'Approve as written', 'Reject']));
+    expect(texts(without)).not.toContain('Approve suggested wording');
+    expect(texts(await load([{ ...row, card: { ...card, rewrite: 'W' } }]))).toContain('Approve suggested wording');
+  });
+});
