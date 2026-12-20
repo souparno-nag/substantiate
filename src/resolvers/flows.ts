@@ -6,6 +6,7 @@ import { panelCopy } from '../copy/strings';
 import type { PageData, PageMeta } from '../atlassian/confluence';
 import type { LegalIssue, PickerHit } from '../atlassian/jira';
 import type { EventKind, EventRecord } from '../data/events';
+import { isConsentError } from '../shared/errors';
 import { inlineCommentStorage } from '../shared/comments';
 import { legalDescription, legalSummary } from '../shared/legal';
 import { buildCard, buildPanel, checkInFlight, parseEvidence } from '../shared/panel';
@@ -136,7 +137,8 @@ export async function startCheck(ports: FlowPorts, pageId: string, actor: Actor)
   let page: PageData;
   try {
     page = await ports.confluence.getPage(pageId);
-  } catch {
+  } catch (e) {
+    if (isConsentError(e)) throw e;
     return fail(panelCopy.cantReadPage);
   }
 

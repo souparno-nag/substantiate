@@ -4,12 +4,12 @@ import type { ProjectChoice } from '../atlassian/jira';
 import type { EventKind, EventRecord } from '../data/events';
 import type { NewEvidence, StoredEvidenceEntry } from '../data/evidence';
 import { bindClaim } from '../engine/bind';
-import type { Binding, LibraryEntry, RefKind, Verdict } from '../engine/types';
+import type { Binding, ClaimType, LibraryEntry, RefKind, Verdict } from '../engine/types';
 import { claimFromRecord, sameBindings } from '../jobs/evidence';
 import { groupOf, verdictMeta } from '../engine/verdict';
 import type { VerdictGroup } from '../engine/verdict';
 import { buildCard, parseEvidence } from '../shared/panel';
-import type { Visibility } from '../shared/panel';
+import type { CardDTO, Visibility } from '../shared/panel';
 import type { ClaimRecord, ClaimState } from '../shared/records';
 import { sweepJobs } from '../shared/tripwire';
 import type { TripwireJob } from '../shared/tripwire';
@@ -80,15 +80,32 @@ export interface AtRiskRow {
 }
 const RANK: Record<VerdictGroup, number> = { not_supported: 0, attention: 1, ok: 2 };
 
-export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; now: string }> {
+export interface RiskClaim {
+  claim: ClaimRecord;
+  card: CardDTO;
+  page: PageTitle;
+  ownerIds: string | null;
+  changedAt: string;
+}
+/** Claims at risk on pages the viewer can see, masked like the panel. Shared by the At risk tab and the Rovo action. */
+export async function riskClaims(ports: LedgerPorts): Promise<RiskClaim[]> {
   const claims = await ports.store.listAtRisk(200);
   const titles = await ports.confluence.getPageTitles(uniq(claims.map((c) => c.contentId)));
   const visible = claims.filter((c) => titles.has(c.contentId));
   const checkIds = uniq(visible.map((c) => c.checkId));
   const [vis, owners, times] = await Promise.all([visibility(ports, visible), ports.store.getCheckOwners(checkIds), ports.store.getCheckTimes(checkIds)]);
-  const rows = visible.map((c): AtRiskRow => {
-    const card = buildCard(c, vis);
-    const page = titles.get(c.contentId)!;
+  return visible.map((c) => ({
+    claim: c,
+    card: buildCard(c, vis),
+    page: titles.get(c.contentId)!,
+    ownerIds: owners.get(c.checkId) ?? null,
+    // Not `checkedAt`: background re-checks move it even when nothing changed.
+    changedAt: c.verdictChangedAt ?? times.get(c.checkId) ?? c.checkedAt,
+  }));
+}
+
+export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; now: string }> {
+  const rows = (await riskClaims(ports)).map(({ claim: c, card, page, ownerIds, changedAt }): AtRiskRow => {
     const first = card.lines[0];
     return {
       id: c.id,
@@ -100,9 +117,8 @@ export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; n
       state: c.state,
       legalIssueKey: c.legalIssueKey,
       page: { id: page.id, title: page.title, url: page.url },
-      ownerId: owners.get(c.checkId)?.split(',')[0] || null,
-      // Not `checkedAt`: background re-checks move it even when nothing changed.
-      changedAt: c.verdictChangedAt ?? times.get(c.checkId) ?? c.checkedAt,
+      ownerId: ownerIds?.split(',')[0] || null,
+      changedAt,
       evidence: !first ? ledgerCopy.noEvidenceShort : first.hidden ? panelCopy.hiddenEvidence : first.value ? `${first.label}: ${first.value}` : first.label,
     };
   });
@@ -121,8 +137,12 @@ export async function runTripwires(ports: LedgerPorts, actor: Actor): Promise<{ 
 export interface LibraryRow {
   id: string;
   wording: string;
+  type: ClaimType;
   typeLabel: string;
   evidence: string;
+  /** The parts of `evidence`. */
+  registerTitles: string[];
+  jiraItems: number;
   approvedBy: string | null;
   approvedAt: string | null;
   status: 'supported' | 'changed' | 'unused' | 'retired';
@@ -141,8 +161,11 @@ export async function libraryRows(ports: LedgerPorts): Promise<LibraryRow[]> {
     return {
       id: e.id,
       wording: e.canonicalText,
+      type: e.claimType,
       typeLabel: claimTypeLabels[e.claimType],
       evidence: [...named, ...(jiraCount ? [ledgerCopy.jiraRefs(jiraCount)] : [])].join(', ') || ledgerCopy.noEvidenceShort,
+      registerTitles: named,
+      jiraItems: jiraCount,
       approvedBy: e.approvedBy ?? null,
       approvedAt: e.approvedAt ?? null,
       status,

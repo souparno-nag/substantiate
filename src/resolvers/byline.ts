@@ -13,13 +13,14 @@ import { loadSettings } from '../data/settings';
 import { realDeps } from '../jobs/wiring';
 import { reverifyClaims } from '../jobs/reverify';
 import { panelCopy } from '../copy/strings';
-import { describeError } from '../shared/errors';
+import { describeError, isConsentError, orConsent } from '../shared/errors';
 import * as flows from './flows';
 import type { FlowPorts } from './flows';
 
 // Byline panel resolvers (brief 7.3, 11.3). The page comes from the invocation context, never from the payload.
 
-function portsFor(): FlowPorts {
+/** Also used by the Rovo actions that act on a page's claims. */
+export function portsFor(): FlowPorts {
   const deps = realDeps();
   return {
     now: () => new Date().toISOString(),
@@ -48,7 +49,7 @@ function portsFor(): FlowPorts {
     },
     confluence: {
       getPage: confluence.getPage,
-      getPageMeta: (id) => confluence.getPageMeta(id).catch(() => null),
+      getPageMeta: (id) => confluence.getPageMeta(id).catch(orConsent(null)),
       updatePage: confluence.updatePage,
       createPinnedComment: confluence.createPinnedComment,
       deletePinnedComment: confluence.deletePinnedComment,
@@ -77,6 +78,7 @@ async function guarded<T>(name: string, f: () => Promise<T>): Promise<T | { ok: 
   try {
     return await f();
   } catch (e) {
+    if (isConsentError(e)) throw e;
     console.error(name, 'failed', describeError(e));
     return { ok: false, error: panelCopy.actionFailed };
   }

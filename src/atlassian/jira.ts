@@ -1,5 +1,6 @@
 import api, { route } from '@forge/api';
 import type { JiraItem, JiraVersion } from '../engine/types';
+import type { JiraPort } from '../jobs/ports';
 
 // Jira REST through asUser (brief 7.4: UI resolvers act as the user; the sample loader creates
 // versions and work items with the clicking admin's permissions).
@@ -209,16 +210,16 @@ async function searchJql(as: Client, jql: string, max: number): Promise<RawIssue
 }
 
 /** §10.3 step 3: work items whose summary matches the subject (max 5, newest first). Legal review items are never evidence. */
-export async function searchCandidates(subject: string, projects: string[]): Promise<JiraItem[]> {
+export async function searchCandidates(subject: string, projects: string[], as: Client = 'app'): Promise<JiraItem[]> {
   const s = jqlText(subject);
   if (!s) return [];
   const jql = `${projectClause(projects)}summary ~ "\\"${s}\\"" AND ${EXCLUDE_LEGAL} ORDER BY updated DESC`;
-  return (await searchJql('app', jql, 5)).map(toItem);
+  return (await searchJql(as, jql, 5)).map(toItem);
 }
 
 /** Up to 30 epic summaries to tell the model which subjects exist (§10.2). */
-export async function listEpicSubjects(projects: string[]): Promise<string[]> {
-  const rows = await searchJql('app', `${projectClause(projects)}issuetype = Epic ORDER BY updated DESC`, 30);
+export async function listEpicSubjects(projects: string[], as: Client = 'app'): Promise<string[]> {
+  const rows = await searchJql(as, `${projectClause(projects)}issuetype = Epic ORDER BY updated DESC`, 30);
   return rows.map((r) => r.fields.summary ?? '').filter(Boolean);
 }
 
@@ -232,8 +233,8 @@ async function bulkFetch(as: Client, ids: string[], fields: string[]): Promise<R
   }
   return out;
 }
-export async function getItems(ids: string[]): Promise<JiraItem[]> {
-  return ids.length ? (await bulkFetch('app', ids, ISSUE_FIELDS)).map(toItem) : [];
+export async function getItems(ids: string[], as: Client = 'app'): Promise<JiraItem[]> {
+  return ids.length ? (await bulkFetch(as, ids, ISSUE_FIELDS)).map(toItem) : [];
 }
 /** Ids of the issues the signed-in user can see (a missing id is simply not returned). */
 export async function visibleIssueIds(ids: string[]): Promise<Set<string>> {
@@ -254,11 +255,11 @@ export async function visibleProjectKeys(keys: string[]): Promise<Set<string>> {
  */
 const unreadable = (status: number): boolean => status === 403 || status === 404;
 
-/** All versions of the given projects (asApp). A project that can't be read is skipped. */
-export async function getProjectVersions(keys: string[]): Promise<JiraVersion[]> {
+/** All versions of the given projects. A project that can't be read is skipped. */
+export async function getProjectVersions(keys: string[], as: Client = 'app'): Promise<JiraVersion[]> {
   const out: JiraVersion[] = [];
   for (const k of keys) {
-    const res = await api.asApp().requestJira(route`/rest/api/3/project/${k}/versions`, { headers: { Accept: 'application/json' } });
+    const res = await client(as).requestJira(route`/rest/api/3/project/${k}/versions`, { headers: { Accept: 'application/json' } });
     if (unreadable(res.status)) continue;
     if (!res.ok) throw new JiraError(res.status, 'project versions');
     const list = (await res.json()) as Array<{ id: string; name: string; released?: boolean; releaseDate?: string }>;
@@ -267,17 +268,17 @@ export async function getProjectVersions(keys: string[]): Promise<JiraVersion[]>
   return out;
 }
 /** Versions by id, for evidence bound directly to a version in Change evidence. */
-export async function getVersionsByIds(ids: string[]): Promise<JiraVersion[]> {
+export async function getVersionsByIds(ids: string[], as: Client = 'app'): Promise<JiraVersion[]> {
   const out: JiraVersion[] = [];
   const keyById = new Map<string, string>();
   for (const id of ids) {
-    const res = await api.asApp().requestJira(route`/rest/api/3/version/${id}`, { headers: { Accept: 'application/json' } });
+    const res = await client(as).requestJira(route`/rest/api/3/version/${id}`, { headers: { Accept: 'application/json' } });
     if (unreadable(res.status)) continue;
     if (!res.ok) throw new JiraError(res.status, 'version');
     const v = (await res.json()) as { id: string; name: string; released?: boolean; releaseDate?: string; projectId?: number };
     let key = keyById.get(String(v.projectId));
     if (!key && v.projectId !== undefined) {
-      const p = await api.asApp().requestJira(route`/rest/api/3/project/${String(v.projectId)}`, { headers: { Accept: 'application/json' } });
+      const p = await client(as).requestJira(route`/rest/api/3/project/${String(v.projectId)}`, { headers: { Accept: 'application/json' } });
       if (!p.ok && !unreadable(p.status)) throw new JiraError(p.status, 'project');
       if (p.ok) key = ((await p.json()) as { key: string }).key;
       if (key) keyById.set(String(v.projectId), key);
@@ -285,6 +286,31 @@ export async function getVersionsByIds(ids: string[]): Promise<JiraVersion[]> {
     out.push({ id: String(v.id), name: v.name, projectKey: key ?? '', released: !!v.released, releaseDate: v.releaseDate ?? null });
   }
   return out;
+}
+
+/** The same evidence reads with the signed-in user's permissions, for Rovo and MCP actions (brief 7.4). */
+export const readsAsUser: JiraPort = {
+  searchCandidates: (subject, projects) => searchCandidates(subject, projects, 'user'),
+  listEpicSubjects: (projects) => listEpicSubjects(projects, 'user'),
+  getItems: (ids) => getItems(ids, 'user'),
+  getProjectVersions: (keys) => getProjectVersions(keys, 'user'),
+  getVersionsByIds: (ids) => getVersionsByIds(ids, 'user'),
+};
+
+/** Versions whose name matches, in the given projects (else the first ten the user can browse). asUser. */
+export async function searchVersions(queryText: string, projects: string[]): Promise<JiraVersion[]> {
+  const q = jqlText(queryText);
+  if (!q) return [];
+  const keys = projects.length ? projects : (await listAllProjects()).map((p) => p.key);
+  const lists = await Promise.all(
+    keys.slice(0, 10).map(async (k): Promise<JiraVersion[]> => {
+      const res = await api.asUser().requestJira(route`/rest/api/3/project/${k}/version?query=${q}&maxResults=10`, { headers: { Accept: 'application/json' } });
+      if (!res.ok) return [];
+      const page = (await res.json()) as { values?: Array<{ id: string; name: string; released?: boolean; releaseDate?: string }> };
+      return (page.values ?? []).map((v) => ({ id: String(v.id), name: v.name, projectKey: k, released: !!v.released, releaseDate: v.releaseDate ?? null }));
+    }),
+  );
+  return lists.flat();
 }
 
 // ---- Change evidence picker (asUser) ----
@@ -301,12 +327,8 @@ export async function searchPicker(queryText: string, projects: string[]): Promi
   const hits: PickerHit[] = [];
   const issues = await searchJql('user', `${projectClause(projects)}summary ~ "${q}*" AND ${EXCLUDE_LEGAL} ORDER BY updated DESC`, 15);
   for (const i of issues) hits.push({ kind: 'issue', id: String(i.id), label: `${i.key} ${i.fields.summary ?? ''}`, hint: i.fields.issuetype?.name ?? '', projectKey: i.fields.project?.key ?? '' });
-  const keys = projects.length ? projects : (await listAllProjects()).slice(0, 10).map((p) => p.key);
-  for (const k of keys.slice(0, 10)) {
-    const res = await api.asUser().requestJira(route`/rest/api/3/project/${k}/version?query=${q}&maxResults=10`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) continue;
-    const page = (await res.json()) as { values?: Array<{ id: string; name: string; released?: boolean; releaseDate?: string }> };
-    for (const v of page.values ?? []) hits.push({ kind: 'version', id: String(v.id), label: v.name, hint: `${k}${v.releaseDate ? ` · ${v.releaseDate}` : ''}${v.released ? ' · released' : ''}`, projectKey: k });
+  for (const v of await searchVersions(queryText, projects)) {
+    hits.push({ kind: 'version', id: v.id, label: v.name, hint: `${v.projectKey}${v.releaseDate ? ` · ${v.releaseDate}` : ''}${v.released ? ' · released' : ''}`, projectKey: v.projectKey });
   }
   return hits;
 }

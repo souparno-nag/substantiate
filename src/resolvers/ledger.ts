@@ -12,7 +12,7 @@ import { loadSettings, saveSettings } from '../data/settings';
 import { realDeps } from '../jobs/wiring';
 import { enqueueTripwires } from '../jobs/queue';
 import { reverifyClaims } from '../jobs/reverify';
-import { describeError } from '../shared/errors';
+import { describeError, isConsentError, orConsent } from '../shared/errors';
 import * as ledger from './ledgerFlows';
 import * as legal from './legalFlows';
 import type { LegalPorts } from './legalFlows';
@@ -93,7 +93,7 @@ function legalPorts(): LegalPorts {
       claimsApprovedBy: (entry) => claimsApprovedBy(entry.id, entry.legalIssueKey ?? null),
       insertEvent,
     },
-    confluence: { getPageMeta: (id) => confluence.getPageMeta(id).catch(() => null), getPageTitles: confluence.getPageTitles },
+    confluence: { getPageMeta: (id) => confluence.getPageMeta(id).catch(orConsent(null)), getPageTitles: confluence.getPageTitles },
     jira: {
       visibleIssueIds: jira.visibleIssueIds,
       visibleProjectKeys: jira.visibleProjectKeys,
@@ -110,6 +110,7 @@ async function guarded<T>(name: string, f: () => Promise<T>): Promise<T | { ok: 
   try {
     return await f();
   } catch (e) {
+    if (isConsentError(e)) throw e;
     console.error(name, 'failed', describeError(e));
     return { ok: false, error: ledgerCopy.loadFailed };
   }
