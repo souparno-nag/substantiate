@@ -65,7 +65,7 @@ modules:
       name: Check claims in text
       function: act-check-text
       actionVerb: GET
-      description: Checks factual marketing claims in text (availability, release timing, performance, security standards, customer numbers, environmental) against Jira, Confluence and the evidence register. Returns a verdict per claim with evidence.
+      description: Checks marketing claims in text (availability, timing, performance, security, customer numbers, environmental) against Jira and the evidence register. Returns verdicts, evidence and suggested wording. Use before publishing, or when asked if a claim is OK.
       inputs:
         text:
           title: Text
