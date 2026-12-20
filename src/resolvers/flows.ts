@@ -5,7 +5,7 @@ import type { Binding, LibraryEntry, RegisterEntry } from '../engine/types';
 import { panelCopy } from '../copy/strings';
 import type { PageData, PageMeta } from '../atlassian/confluence';
 import type { LegalIssue, PickerHit } from '../atlassian/jira';
-import type { EventKind } from '../data/events';
+import type { EventKind, EventRecord } from '../data/events';
 import { inlineCommentStorage } from '../shared/comments';
 import { legalDescription, legalSummary } from '../shared/legal';
 import { buildCard, buildPanel, checkInFlight, parseEvidence } from '../shared/panel';
@@ -39,6 +39,8 @@ export interface FlowPorts {
     getEvidenceByIds(ids: string[]): Promise<RegisterEntry[]>;
     listEvidence(): Promise<RegisterEntry[]>;
     getLibraryByIds(ids: string[]): Promise<LibraryEntry[]>;
+    getLibraryByLegalKeys(keys: string[]): Promise<LibraryEntry[]>;
+    listDecisions(claimId: string): Promise<EventRecord[]>;
     loadSettings(): Promise<Settings>;
   };
   confluence: {
@@ -79,13 +81,17 @@ export async function visibilityFor(ports: FlowPorts, claims: ClaimRecord[]): Pr
   return { issueIds, projectKeys };
 }
 
+/** The approval each card shows: the library entry a claim is bound to, or the wording legal approved instead. */
 async function cardsFor(ports: FlowPorts, claims: ClaimRecord[]): Promise<CardDTO[]> {
   const vis = await visibilityFor(ports, claims);
-  const libs = await ports.store.getLibraryByIds(Array.from(new Set(claims.filter((c) => c.state === 'approved' && c.libraryId).map((c) => c.libraryId!))));
-  const byLib = new Map(libs.map((l) => [l.id, l]));
+  const uniq = (x: Array<string | null>) => Array.from(new Set(x.filter((v): v is string => !!v)));
+  const bound = uniq(claims.filter((c) => c.state !== 'rejected' && c.state !== 'approved_rewrite').map((c) => c.libraryId));
+  const instead = uniq(claims.filter((c) => c.state === 'approved_rewrite').map((c) => c.legalIssueKey));
+  const [byId, byKey] = await Promise.all([ports.store.getLibraryByIds(bound), ports.store.getLibraryByLegalKeys(instead)]);
   return claims.map((c) => {
-    const lib = c.libraryId ? byLib.get(c.libraryId) : undefined;
-    return buildCard(c, vis, lib ? { by: lib.approvedBy ?? null, at: lib.approvedAt ?? null } : null);
+    const rewrite = c.state === 'approved_rewrite';
+    const lib = rewrite ? byKey.find((l) => l.legalIssueKey === c.legalIssueKey) : byId.find((l) => l.id === c.libraryId && l.status === 'approved');
+    return buildCard(c, vis, lib ? { by: lib.approvedBy ?? null, at: lib.approvedAt ?? null, ...(rewrite ? { wording: lib.canonicalText } : {}) } : null);
   });
 }
 
@@ -134,12 +140,15 @@ export async function startCheck(ports: FlowPorts, pageId: string, actor: Actor)
     return fail(panelCopy.cantReadPage);
   }
 
-  // The same page version was checked within 24 hours: re-verify instead of extracting again.
+  // The same page version was checked within 24 hours: re-verify instead of extracting again. Unless we applied
+  // wording since: the check follows our edit's version, but the new sentence has never been read.
   const done = await ports.store.latestDoneCheck(pageId);
   if (done && done.contentVersion === page.version && done.finishedAt && Date.parse(ports.now()) - Date.parse(done.finishedAt) < DAY_MS) {
     const claims = await ports.store.listClaims(pageId);
-    await ports.reverify(claims.map((c) => c.id), actor.accountId);
-    return { ok: true, checkId: done.id, reverified: true };
+    if (!claims.some((c) => c.state === 'fixed')) {
+      await ports.reverify(claims.map((c) => c.id), actor.accountId);
+      return { ok: true, checkId: done.id, reverified: true };
+    }
   }
 
   const settings = await ports.store.loadSettings();
@@ -181,7 +190,7 @@ async function claimWithAccess(ports: FlowPorts, claimId: unknown): Promise<{ cl
   return meta ? { claim, meta } : { error: panelCopy.cantReadPage };
 }
 async function cardOf(ports: FlowPorts, claim: ClaimRecord): Promise<CardDTO> {
-  return buildCard(claim, await visibilityFor(ports, [claim]));
+  return (await cardsFor(ports, [claim]))[0];
 }
 
 /** After our own edit or comment, the check follows the page's new version so it isn't reported as "page changed". */
@@ -198,11 +207,12 @@ export async function applyWording(ports: FlowPorts, claimId: unknown, actor: Ac
   if ('error' in got) return fail(got.error);
   const { claim } = got;
   const card = await cardOf(ports, claim);
-  if (!card.canApply || !claim.rewrite) return fail(panelCopy.applyCannot);
+  const wording = card.rewrite;
+  if (!card.canApply || !wording) return fail(panelCopy.applyCannot);
 
   const attempt = async (): Promise<Result<{ version: number }>> => {
     const page = await ports.confluence.getPage(claim.contentId);
-    const next = applyRewrite(page.adf, claim.claimText, claim.matchIndex ?? 0, claim.rewrite!);
+    const next = applyRewrite(page.adf, claim.claimText, claim.matchIndex ?? 0, wording);
     if (!next) return fail(flattenAdf(page.adf).text.includes(claim.claimText) ? panelCopy.applyCannot : panelCopy.applyChanged);
     const res = await ports.confluence.updatePage({ id: page.id, title: page.title, version: page.version }, next, panelCopy.versionMessage);
     if (res.ok) return { ok: true, version: res.version ?? page.version + 1 };
@@ -228,7 +238,7 @@ export async function applyWording(ports: FlowPorts, claimId: unknown, actor: Ac
   }
   await ports.store.setInlineComment(claim.id, null);
   await ports.store.setState(claim.id, 'fixed');
-  await ports.store.insertEvent({ at: ports.now(), kind: 'rewrite_applied', claimId: claim.id, contentId: claim.contentId, detail: { claim: claim.claimText, rewrite: claim.rewrite }, actor: actor.accountId });
+  await ports.store.insertEvent({ at: ports.now(), kind: 'rewrite_applied', claimId: claim.id, contentId: claim.contentId, detail: { claim: claim.claimText, rewrite: wording }, actor: actor.accountId });
   await ports.reverify([claim.id], actor.accountId);
   return { ok: true };
 }
@@ -268,7 +278,18 @@ export async function dismissClaim(ports: FlowPorts, claimId: unknown): Promise<
 export async function restoreClaim(ports: FlowPorts, claimId: unknown): Promise<Result> {
   const got = await claimWithAccess(ports, claimId);
   if ('error' in got) return fail(got.error);
-  if (got.claim.state === 'dismissed') await ports.store.setState(got.claim.id, 'open');
+  const { claim } = got;
+  if (claim.state !== 'dismissed') return { ok: true };
+  if (!claim.legalIssueKey) {
+    await ports.store.setState(claim.id, 'open');
+    return { ok: true };
+  }
+  // Back to where legal had it, not to open: an open claim with a work item could never be decided or sent again.
+  const decision = (await ports.store.listDecisions(claim.id)).find((e) => e.detail?.issue === claim.legalIssueKey);
+  if (!decision) await ports.store.setState(claim.id, 'with_legal');
+  else if (decision.kind === 'rejected') await ports.store.setState(claim.id, 'rejected');
+  else if (!(await ports.store.getLibraryByLegalKeys([claim.legalIssueKey])).length) await ports.store.setState(claim.id, 'open', null); // since retired
+  else await ports.store.setState(claim.id, decision.detail?.as === 'suggested' ? 'approved_rewrite' : 'approved');
   return { ok: true };
 }
 

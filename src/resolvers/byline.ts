@@ -42,6 +42,8 @@ function portsFor(): FlowPorts {
       getEvidenceByIds: evidence.getEvidenceByIds,
       listEvidence: evidence.listEvidence,
       getLibraryByIds: library.getLibraryByIds,
+      getLibraryByLegalKeys: library.getLibraryByLegalKeys,
+      listDecisions: events.listDecisions,
       loadSettings,
     },
     confluence: {

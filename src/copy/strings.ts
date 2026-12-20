@@ -321,6 +321,8 @@ export const panelCopy = {
   },
   withLegal: (key: string | number) => `With legal: ${key}`,
   approvedBy: (who: string | number, date: string | number) => `Approved by ${who} on ${date}`,
+  approvedRewrite: (date: string | number, wording: string | number) => `Legal approved the suggested wording on ${date}: '${wording}'. Apply it to use the approved version.`,
+  approvedRewriteHidden: (date: string | number) => `Legal approved the suggested wording on ${date}.`,
   approvedLead: 'Approved by',
   approvedTail: (date: string | number) => (date ? `on ${date}` : ''),
   legalRejected: 'Legal rejected this wording',

@@ -1,4 +1,4 @@
-import { bylineCopy, claimTypeLabels, panelCopy } from '../copy/strings';
+import { bylineCopy, claimTypeLabels, evidenceCopy, panelCopy } from '../copy/strings';
 import { canApplyWording } from '../engine/apply';
 import { verdictMeta, summarise as summariseVerdicts } from '../engine/verdict';
 import type { VerdictGroup } from '../engine/verdict';
@@ -85,7 +85,8 @@ export interface CardDTO {
   suggestion: string | null;
   state: ClaimState;
   legalIssueKey: string | null;
-  approval: { by: string | null; at: string | null } | null;
+  /** The approval to show. `wording` is set when legal approved different words (state `approved_rewrite`). */
+  approval: { by: string | null; at: string | null; wording?: string | null } | null;
   position: number;
   canApply: boolean;
   canPin: boolean;
@@ -105,10 +106,12 @@ export function buildCard(c: ClaimRecord, vis: Visibility | null, approval: Card
   const lines: EvidenceLineDTO[] = stored.lines.map((l, i) =>
     hiddenFlags[i]
       ? { source: l.source, label: panelCopy.hiddenEvidence, value: '', asOf: null, url: null, hidden: true }
-      : { source: l.source, label: l.label, value: l.value, asOf: l.asOf, url: l.url, hidden: false },
+      : // The engine's library line carries an account id; the card names the person itself.
+        { source: l.source, label: l.label, value: l.source === 'library' && approval ? evidenceCopy.libraryNoWho() : l.value, asOf: l.asOf, url: l.url, hidden: false },
   );
   // The verdict stays, but what it was derived from (reason, wording) is withheld when evidence is hidden.
-  const rewrite = hasHidden ? null : c.rewrite;
+  // After "approve suggested wording", the wording to apply is what legal approved, not today's suggestion.
+  const rewrite = hasHidden ? null : c.state === 'approved_rewrite' ? approval?.wording ?? null : c.rewrite;
   const open = !RESOLVED_STATES.includes(c.state);
   return {
     id: c.id,
@@ -126,7 +129,7 @@ export function buildCard(c: ClaimRecord, vis: Visibility | null, approval: Card
     suggestion: hasHidden ? null : stored.suggestion ?? null,
     state: c.state,
     legalIssueKey: c.legalIssueKey,
-    approval,
+    approval: approval && hasHidden ? { ...approval, wording: null } : approval,
     position: facts.position ?? 0,
     canApply: open && !!rewrite && canApplyWording(c.anchorText ? { anchorText: c.anchorText, matchIndex: c.matchIndex ?? 0, matchCount: c.matchCount ?? 1 } : null, c.claimText),
     canPin: open && !!c.anchorText && !c.inlineCommentId,

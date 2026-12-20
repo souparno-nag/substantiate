@@ -67,6 +67,12 @@ export function makeFlow(o: Parameters<typeof makeFakes>[0] & { legalProject?: s
       getEvidenceByIds: async (ids) => f.env.register.filter((e) => ids.includes(e.id)),
       listEvidence: f.deps.store.listEvidence,
       getLibraryByIds: async (ids) => f.env.library.filter((l) => ids.includes(l.id)),
+      getLibraryByLegalKeys: async (keys) => f.env.library.filter((l) => l.status === 'approved' && keys.includes(l.legalIssueKey ?? '')),
+      listDecisions: async (claimId) =>
+        f.calls.events
+          .filter((e) => e.claimId === claimId && (e.kind === 'approved' || e.kind === 'rejected'))
+          .map((e, i) => ({ id: `d${i}`, at: NOW, kind: e.kind as 'approved', claimId, contentId: null, detail: e.detail ?? null, actor: null }))
+          .reverse(),
       loadSettings: f.deps.store.loadSettings,
     },
     confluence: {

@@ -161,7 +161,8 @@ export function toRecord(
     reason: result.reason,
     evidenceJson: packEvidence(annotateLines(result.evidenceLines, bundle), result.suggestion),
     rewrite: result.rewrite ?? null,
-    libraryId: bindings.find((b) => b.refKind === 'library')?.refId ?? null,
+    // An approved claim keeps its approval even when a person's evidence pick replaced the library binding.
+    libraryId: bindings.find((b) => b.refKind === 'library')?.refId ?? (o.prev?.state === 'approved' ? o.prev.libraryId : null),
     inlineCommentId: o.prev?.inlineCommentId ?? null,
     state: o.prev?.state ?? 'open',
     legalIssueKey: o.prev?.legalIssueKey ?? null,

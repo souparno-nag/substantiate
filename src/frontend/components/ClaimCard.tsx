@@ -48,7 +48,7 @@ export const ClaimCard = ({ card, busy, actions, canAsk, canLegal }: { card: Car
 
         {card.lines.length ? <EvidenceLines lines={card.lines} checkedAt={card.checkedAt} zone={zone} /> : null}
 
-        {card.rewrite && !resolved ? (
+        {card.rewrite && !resolved && card.state !== 'approved_rewrite' ? (
           <Box xcss={wordingStyle}>
             <Stack space="space.050">
               <Text>{panelCopy.suggestedWording}</Text>
@@ -61,7 +61,11 @@ export const ClaimCard = ({ card, busy, actions, canAsk, canLegal }: { card: Car
         {card.suggestion && !resolved ? <Text>{card.suggestion}</Text> : null}
 
         {card.legalIssueKey && card.state === 'with_legal' ? <Text>{panelCopy.withLegal(card.legalIssueKey)}</Text> : null}
-        {card.state === 'approved' && card.approval ? (
+        {card.state === 'approved_rewrite' && card.approval?.at ? (
+          <Text>
+            {card.approval.wording ? panelCopy.approvedRewrite(localDate(card.approval.at, zone), card.approval.wording) : panelCopy.approvedRewriteHidden(localDate(card.approval.at, zone))}
+          </Text>
+        ) : card.approval ? (
           <Inline space="space.100" alignBlock="center">
             <Text>{panelCopy.approvedLead}</Text>
             {card.approval.by ? <User accountId={card.approval.by} /> : null}
