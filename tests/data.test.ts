@@ -150,13 +150,12 @@ describe('data layer statements (parameter counts are checked by the guard)', ()
 });
 
 describe('tripwire reads and writes', () => {
-  it('the hourly read pages through version-bound and dated-evidence claims still on a page', async () => {
+  it('the sweep reads every claim with bound evidence that is still on a page', async () => {
     canned = [{ id: 'a' }, { id: 'b' }];
     expect(await claims.listTripwireClaimIds()).toEqual(['a', 'b']);
     expect(calls).toHaveLength(1);
     expect(calls[0].statement).toContain("c.state NOT IN ('fixed', 'dismissed')");
-    expect(calls[0].statement).toContain("b.ref_kind = 'jira_version'");
-    expect(calls[0].statement).toContain('valid_until IS NOT NULL');
+    expect(calls[0].statement).toContain("b.ref_kind IN ('jira_issue', 'jira_version', 'evidence')");
     expect(calls[0].statement).toMatch(/LIMIT 300$/);
   });
   it('a full page asks for the next one after the last id', async () => {

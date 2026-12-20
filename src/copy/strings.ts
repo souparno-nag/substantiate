@@ -426,7 +426,7 @@ export const footerCopy = {
   closing: 'Open Check claims on this page to review. Automated check, not legal advice.',
   because: {
     jira: 'a linked Jira work item or release changed',
-    hourly: 'a scheduled check found that dates or evidence had moved on',
+    scheduled: 'a scheduled check found that dates or evidence had moved on',
     manual: 'someone ran the tripwires',
   },
 } as const;
@@ -450,7 +450,7 @@ export const ledgerCopy = {
   atRiskEmpty: 'Nothing at risk on the pages you can see.',
   runTripwires: 'Run tripwires now',
   tripwiresStarted: (n: string | number) => `Re-checking ${plural(n, 'claim')} against release dates and evidence. Refresh in a few seconds.`,
-  tripwiresNothing: 'No claim depends on a release or on dated evidence yet.',
+  tripwiresNothing: 'No claim has evidence bound to it yet.',
   tripwiresFailed: "The tripwires couldn't be started. Try again.",
   colClaim: 'Claim',
   colVerdict: 'Result',

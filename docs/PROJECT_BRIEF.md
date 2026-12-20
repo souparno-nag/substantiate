@@ -202,7 +202,7 @@ flowchart LR
 
 1. **Check claims (user, Confluence).** Panel → `startCheck` resolver (asUser): reads the page ADF (the user must be able to see it), flattens it (§10.1, pure and fast), saves the flattened text with a new `checks` row, runs the Teamwork Graph page-owner query (asUser), pushes `{checkId}` to `check-page`, returns `checkId`. Consumer (asApp): flatten → extract (LLM, or basic mode) → bind (Jira asApp, register) → verify → rewrite → save claims and bindings → mark done. Panel polls `getCheck` every 1.5 s (max 90 s), then calls `enrichGraph` (asUser: deployments and goals for bound work items) and `getPageClaims`, which **re-checks visibility of every linked Jira item as the user** (bulk fetch) and hides details the user can't see ("Evidence in a project you can't view").
 2. **Tripwire (Jira event).** `avi:jira:updated:issue` → if status, resolution, fix versions or due date changed (and the item isn't a `substantiate-review` item), or a version is released, unreleased or edited (`avi:jira:released:version`, `avi:jira:unreleased:version`, `avi:jira:updated:version`) → queued on `reverify`, one job at a time → find claims bound to that work item or to the old/new versions → re-verify (asApp, no LLM) → for each changed verdict: update the claim, log an event, update the pinned inline comment, and post one footer comment per page mentioning its owner (at most one per page per 6 hours; batch the rest).
-3. **Hourly.** Run pending migrations; push batches of up to 300 claims bound to versions or dated register evidence to `reverify`; same handling as the tripwire.
+3. **Scheduled.** Every five minutes: push batches of up to 300 claims that have evidence bound to them to `reverify`; same handling as the tripwire, no LLM. Hourly: run pending migrations.
 4. **Rovo action / MCP tool.** Runs synchronously in the user's context (25 s limit): text ≤ 3,000 characters, one LLM call, Jira asUser, register, optional Teamwork Graph. Returns JSON text (§12.2).
 5. **Send to legal → approve.** Resolver (asUser) creates the Jira work item; the `legal-review` panel approves (library entry, claim state, optional transition to Done, Jira comment) or rejects.
 6. **Confluence page updated.** If not `selfGenerated` and the page has a check → mark it "changed since last check" (no automatic LLM call in the MVP).
@@ -410,6 +410,9 @@ modules:
     - key: hourly
       function: hourly
       interval: hour
+    - key: tripwire-sweep
+      function: tripwire-sweep
+      interval: fiveMinute
   consumer:
     - key: check-page-consumer
       queue: check-page
@@ -469,6 +472,11 @@ app:
   id: ari:cloud:ecosystem::app/<from forge create>
   runtime:
     name: nodejs24.x   # keep whatever forge create generates
+  compatibility:       # one installation and database across both apps (§13.18)
+    confluence:
+      required: true
+    jira:
+      required: false
   rovo:
     tag: subst
     description: Checks marketing claims against Jira and Confluence evidence
@@ -1016,7 +1024,7 @@ Ids are ARIs: page `ari:cloud:confluence:{cloudId}:page/{pageId}`, work item `ar
 16. **Lint and logs:** `forge lint` before every deploy; `forge logs` and `forge tunnel` while developing.
 17. **UI Kit tabs:** every `TabPanel`'s content is mounted in our React tree, whatever `shouldUnmountTabPanelOnChange` says, so data loaded in an effect goes stale. Build only the selected tab (controlled `selected` + `onChange`). Don't render an empty `<Text>`; `Text` requires children.
 
-18. **Jira and Confluence are two databases:** Forge SQL is one database per installation, and the app is installed once in each. The claims live in the Confluence one, so anything that runs from Jira (its events, and actions or MCP tools called there) reads an empty database. `app.compatibility` would share one installation; not adopted while its release status is unconfirmed (§24).
+18. **One database for Jira and Confluence:** Forge SQL is one database per installation. Without `app.compatibility`, installing in Jira and in Confluence makes two installations, and anything that runs from Jira (its events, and actions or MCP tools called there) reads an empty database. Declare Confluence required and Jira optional: install in Confluence, then connect Jira (Atlassian Administration).
 
 ## 14. Repo, commands
 
@@ -1315,7 +1323,8 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 20 Dec | A refreshed pinned comment stays masked if it was masked when pinned | A background re-check has no viewer to check visibility for |
 | 20 Dec | `ignoreSelf` is on the Jira trigger only; `forge lint` rejects it for Confluence events, and `on-page-updated` does nothing ("page changed" is a version comparison) | Lint |
 
-| 20 Dec | `app.compatibility` not adopted for now | It would give Jira and Confluence one database (13.18), but the docs don't say it is generally available, or how a site admin who used an installation link connects Jira. A replacement for the Jira event tripwire is to be decided |
+| 20 Dec | `app.compatibility`: Confluence required, Jira optional | On the site the tripwire found no claims for Jira events: the Jira installation had its own empty database. The docs carry no release-stage label; adopted anyway (developer), to be tested through an installation link |
+| 20 Dec | A five-minute sweep re-checks every claim with bound evidence; the hourly job only runs migrations | A safety net that doesn't depend on Jira events |
 
 ## 25. Sources
 

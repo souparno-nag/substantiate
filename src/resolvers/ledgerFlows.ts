@@ -110,7 +110,7 @@ export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; n
   return { rows, now: ports.now() };
 }
 
-/** "Run tripwires now": the hourly job's work, on demand. The re-check itself runs on the queue (asApp). */
+/** "Run tripwires now": the scheduled sweep's work, on demand. The re-check itself runs on the queue (asApp). */
 export async function runTripwires(ports: LedgerPorts, actor: Actor): Promise<{ claims: number }> {
   const ids = await ports.store.listTripwireClaimIds();
   await ports.enqueueTripwires(sweepJobs(ids, 'manual', actor.accountId));

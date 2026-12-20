@@ -7,7 +7,7 @@ import { enqueueTripwires } from './queue';
 import { runTripwire } from './tripwire';
 import { tripwireDeps } from './wiring';
 
-// Product events, the hourly job and the `reverify` consumer (brief 7.3 flows 2, 3 and 6). Logs: ids and counts only.
+// Product events, the scheduled jobs and the `reverify` consumer (brief 7.3 flows 2, 3 and 6). Logs: ids and counts only.
 
 /** Jira: an issue or a release version changed. Only queues the work, so the trigger stays fast. */
 export async function onIssueUpdated(event: JiraEvent): Promise<void> {
@@ -35,14 +35,17 @@ const pushMigrate = async (): Promise<void> => {
 };
 export const onLifecycle = pushMigrate;
 
-export async function hourly(): Promise<void> {
-  await pushMigrate();
+export const hourly = pushMigrate;
+
+/** Every five minutes: re-verify every claim that has evidence bound to it (no LLM). Stops early when there is none. */
+export async function tripwireSweep(): Promise<void> {
   try {
     const ids = await listTripwireClaimIds();
-    console.log('hourly tripwire claims', ids.length);
-    await enqueueTripwires(sweepJobs(ids, 'hourly'));
+    if (!ids.length) return;
+    console.log('tripwire sweep claims', ids.length);
+    await enqueueTripwires(sweepJobs(ids, 'scheduled'));
   } catch (e) {
-    // Before the first migration has run there are no tables yet; the next hour tries again.
-    console.error('hourly tripwire failed', describeError(e));
+    // Before the first migration has run there are no tables yet; the next run tries again.
+    console.error('tripwire sweep failed', describeError(e));
   }
 }

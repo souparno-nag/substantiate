@@ -112,8 +112,8 @@ export async function touchChecked(ids: string[], at: string): Promise<void> {
 }
 
 /**
- * Claims the hourly tripwire re-checks (brief 7.3 flow 3): bound to a Jira version or to a dated register entry,
- * and still on their page. Read in pages of 300.
+ * Claims the scheduled sweep re-checks: every claim with evidence bound to it that is still on its page. Read in
+ * pages of 300.
  */
 export async function listTripwireClaimIds(max = 3000): Promise<string[]> {
   const out: string[] = [];
@@ -122,8 +122,7 @@ export async function listTripwireClaimIds(max = 3000): Promise<string[]> {
     const page = (
       await query<{ id: string }>(
         `SELECT DISTINCT b.claim_id AS id FROM bindings b JOIN claims c ON c.id = b.claim_id
-         WHERE b.claim_id > ? AND c.state NOT IN ('fixed', 'dismissed')
-           AND (b.ref_kind = 'jira_version' OR (b.ref_kind = 'evidence' AND b.ref_id IN (SELECT id FROM evidence WHERE as_of IS NOT NULL OR valid_until IS NOT NULL)))
+         WHERE b.claim_id > ? AND c.state NOT IN ('fixed', 'dismissed') AND b.ref_kind IN ('jira_issue', 'jira_version', 'evidence')
          ORDER BY b.claim_id ${limitTo(300)}`,
         [after],
       )

@@ -16,7 +16,13 @@ vi.mock('@forge/api', () => {
   return { default: { asApp: () => ({ requestConfluence: request }), asUser: () => ({ requestConfluence: request }) }, route: () => '' };
 });
 
+// The real ports need the Forge runtime; the sweep only reads claim ids and pushes jobs.
+vi.mock('../src/jobs/wiring', () => ({ tripwireDeps: () => ({}) }));
+let bound: string[] = [];
+vi.mock('../src/data/claims', () => ({ listTripwireClaimIds: async () => bound }));
+
 const { enqueueTripwires, SETTLE_SECONDS } = await import('../src/jobs/queue');
+const { tripwireSweep } = await import('../src/jobs/triggers');
 const { getPageOwner } = await import('../src/atlassian/confluence');
 
 describe('the reverify queue', () => {
@@ -45,5 +51,17 @@ describe('the page a footer comment goes to', () => {
     expect(await getPageOwner('1')).toEqual({ found: false, ownerId: null });
     page = { status: 500, body: {} };
     await expect(getPageOwner('1')).rejects.toThrow('500');
+  });
+});
+
+describe('the five-minute sweep', () => {
+  it('queues every bound claim, and does nothing when there is none', async () => {
+    pushed.length = 0;
+    bound = [];
+    await tripwireSweep();
+    expect(pushed).toEqual([]);
+    bound = ['a', 'b'];
+    await tripwireSweep();
+    expect(pushed.flat().map((e) => e.body)).toEqual([{ job: { kind: 'claims', claimIds: ['a', 'b'], trigger: 'scheduled', actor: null } }, { job: { kind: 'notices' } }]);
   });
 });

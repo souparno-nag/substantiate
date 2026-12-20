@@ -41,10 +41,10 @@ describe('which Jira events wake the tripwires (brief 7.3 flow 2)', () => {
   });
 });
 
-describe('sweep jobs (hourly and Run tripwires now)', () => {
+describe('sweep jobs (scheduled and Run tripwires now)', () => {
   it('batches claims and always ends with the held-back comments', () => {
     const ids = Array.from({ length: BATCH_SIZE * 2 + 1 }, (_, i) => `c${i}`);
-    const jobs = sweepJobs(ids, 'hourly');
+    const jobs = sweepJobs(ids, 'scheduled');
     expect(jobs.map((j) => (j.kind === 'claims' ? j.claimIds.length : j.kind))).toEqual([BATCH_SIZE, BATCH_SIZE, 1, 'notices']);
     expect(sweepJobs([], 'manual', 'u1')).toEqual([{ kind: 'notices' }]);
   });

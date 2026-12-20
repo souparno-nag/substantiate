@@ -19,14 +19,14 @@ describe('pending footer changes (brief 7.3 flow 2: one comment per page per six
       changed('e1', 'a', 1, 'supported', 'contradicted'),
       footer(1, ['e1']),
       changed('e2', 'a', 2, 'contradicted', 'stale'),
-      changed('e3', 'b', 3, 'contradicted', 'supported', 'hourly'),
+      changed('e3', 'b', 3, 'contradicted', 'supported', 'scheduled'),
     ];
     const claims = [claim('a', 'stale'), claim('b', 'supported')];
     expect(pendingNotice(events, claims, at(6.9))).toBeNull();
     const n = pendingNotice(events, claims, at(7))!;
     expect(n.changes.map((c) => [c.claimId, c.from, c.to])).toEqual([['a', 'contradicted', 'stale'], ['b', 'contradicted', 'supported']]);
     expect(n.covers).toEqual(['e2', 'e3']);
-    expect(n.trigger).toBe('hourly');
+    expect(n.trigger).toBe('scheduled');
   });
 
   it('says nothing when the changes cancel out, or when nothing is waiting', () => {

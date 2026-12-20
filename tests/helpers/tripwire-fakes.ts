@@ -55,11 +55,11 @@ export function makeTripwire(o: Parameters<typeof makeFlow>[0] = {}) {
   const run = (job: TripwireJob, at: string) => runTripwire(deps, job, at);
   /** A Jira event, as the trigger and consumer handle it. */
   const jira = (event: JiraEvent, at: string) => run({ kind: 'refs', refs: refsForEvent(event), trigger: 'jira' }, at);
-  /** The hourly job: every claim on file, then held-back comments. */
-  const hourly = async (at: string) => {
-    for (const job of sweepJobs([...f.claims.keys()], 'hourly')) await run(job, at);
+  /** The five-minute sweep: every claim on file, then held-back comments. */
+  const sweep = async (at: string) => {
+    for (const job of sweepJobs([...f.claims.keys()], 'scheduled')) await run(job, at);
   };
-  return { ...flow, deps, events, footers, pinned, touched, site, run, jira, hourly, env };
+  return { ...flow, deps, events, footers, pinned, touched, site, run, jira, sweep, env };
 }
 
 /** Smart Export's fix version moved from Acme 4.2 to 4.3. */

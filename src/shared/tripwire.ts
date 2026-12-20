@@ -3,8 +3,8 @@ import { legalCopy } from '../copy/strings';
 
 // Tripwires (brief 7.3 flows 2 and 3, 10.5): what a Jira event means, and the jobs on the `reverify` queue. Pure.
 
-export type TripwireTrigger = 'jira' | 'hourly' | 'manual';
-export const TRIPWIRE_TRIGGERS: readonly TripwireTrigger[] = ['jira', 'hourly', 'manual'];
+export type TripwireTrigger = 'jira' | 'scheduled' | 'manual';
+export const TRIPWIRE_TRIGGERS: readonly TripwireTrigger[] = ['jira', 'scheduled', 'manual'];
 
 export interface Ref {
   kind: Extract<RefKind, 'jira_issue' | 'jira_version'>;
@@ -13,7 +13,7 @@ export interface Ref {
 
 export type TripwireJob =
   | { kind: 'refs'; refs: Ref[]; trigger: 'jira' }
-  | { kind: 'claims'; claimIds: string[]; trigger: 'hourly' | 'manual'; actor?: string | null }
+  | { kind: 'claims'; claimIds: string[]; trigger: 'scheduled' | 'manual'; actor?: string | null }
   /** Post footer comments held back by the rate limit. */
   | { kind: 'notices' };
 
@@ -55,7 +55,7 @@ export function refsForEvent(e: JiraEvent): Ref[] {
 }
 
 /** The jobs for a sweep: claims in batches, then one job for comments that are due. */
-export function sweepJobs(claimIds: string[], trigger: 'hourly' | 'manual', actor: string | null = null): TripwireJob[] {
+export function sweepJobs(claimIds: string[], trigger: 'scheduled' | 'manual', actor: string | null = null): TripwireJob[] {
   const jobs: TripwireJob[] = [];
   for (let i = 0; i < claimIds.length; i += BATCH_SIZE) jobs.push({ kind: 'claims', claimIds: claimIds.slice(i, i + BATCH_SIZE), trigger, actor });
   jobs.push({ kind: 'notices' });

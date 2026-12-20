@@ -167,6 +167,10 @@ modules:
     - key: hourly
       function: fn-hourly
       interval: hour
+    # Safety net for the tripwires: works without the Jira events (a site where Jira isn't connected).
+    - key: tripwire-sweep
+      function: fn-tripwire-sweep
+      interval: fiveMinute
   consumer:
     - key: check-page-consumer
       queue: check-page
@@ -202,6 +206,8 @@ modules:
       handler: index.onLifecycle
     - key: fn-hourly
       handler: index.hourly
+    - key: fn-tripwire-sweep
+      handler: index.tripwireSweep
     - key: check-worker
       handler: index.checkWorker
       timeoutSeconds: 300
@@ -226,6 +232,12 @@ app:
     name: nodejs26.x
     memoryMB: 256
     architecture: arm64
+  # One installation, so one database, for both apps. Without this Jira events and actions read an empty one.
+  compatibility:
+    confluence:
+      required: true
+    jira:
+      required: false
   rovo:
     tag: subst
     description: Checks marketing claims against Jira and Confluence evidence

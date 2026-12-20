@@ -83,20 +83,20 @@ describe('one footer comment per page per six hours, the rest batched', () => {
     return t;
   }
 
-  it('holds the "after release" changes, then the hourly job posts them together', async () => {
+  it('holds the "after release" changes, then the scheduled sweep posts them together', async () => {
     const t = await movedThenReleased();
     expect(t.f.byText(AVAILABLE)).toMatchObject({ verdict: 'supported', reason: 'Release Acme 4.3 shipped on 19 Dec 2026.' });
     expect(t.f.byText(TIMING)).toMatchObject({ verdict: 'stale', rewrite: 'Smart Export is available now.' });
     expect(t.footers).toHaveLength(1);
 
-    await t.hourly(at(5));
+    await t.sweep(at(5));
     expect(t.footers).toHaveLength(1);
-    await t.hourly(at(6.5));
+    await t.sweep(at(6.5));
     expect(t.footers).toHaveLength(2);
     expect(t.footers[1].adf).toContain('2 claims changed');
     expect(t.footers[1].adf).toContain(`'${AVAILABLE}': Contradicted by evidence → Supported`);
     expect(t.footers[1].adf).toContain(`'${TIMING}': Contradicted by evidence → Stale evidence`);
-    await t.hourly(at(13));
+    await t.sweep(at(13));
     expect(t.footers).toHaveLength(2);
   });
 
@@ -108,12 +108,12 @@ describe('one footer comment per page per six hours, the rest batched', () => {
     await t.jira(moveEvent, at(1));
     t.f.setState('moved');
     await t.jira(moveEvent, at(2));
-    await t.hourly(at(8));
+    await t.sweep(at(8));
     expect(t.footers).toHaveLength(1);
   });
 });
 
-describe('release events (no wait for the hourly job)', () => {
+describe('release events (no wait for the sweep)', () => {
   it('a release date slipping past February contradicts the timing claim', async () => {
     const t = await checked();
     t.f.env.versionPatch['10041'] = { releaseDate: '2027-03-12' };
@@ -134,18 +134,18 @@ describe('release events (no wait for the hourly job)', () => {
   });
 });
 
-describe('the hourly job (no event)', () => {
+describe('the scheduled sweep (no event)', () => {
   it('picks up a version released without an event', async () => {
     const t = await checked();
     t.f.env.versionPatch['10041'] = { released: true, releaseDate: '2026-12-20' };
-    await t.hourly(at(0));
+    await t.sweep(at(0));
     expect(t.f.byText(TIMING).verdict).toBe('stale');
     expect(t.footers[0].adf).toContain('a scheduled check found');
   });
 
   it('a certificate expiring turns the security claim stale', async () => {
     const t = await checked();
-    await t.hourly('2027-07-09T00:30:00.000Z');
+    await t.sweep('2027-07-09T00:30:00.000Z');
     expect(t.f.byText(SOC2)).toMatchObject({ verdict: 'stale', reason: 'SOC 2 Type II report expired on 8 Jul 2027.' });
     expect(t.footers).toHaveLength(1);
     expect(t.footers[0].adf).toContain(`'${SOC2}': Needs qualifier → Stale evidence`);
@@ -158,7 +158,7 @@ describe('the hourly job (no event)', () => {
     await t.jira(moveEvent, at(0));
     expect(t.events.filter((e) => e.kind === 'comment_posted')).toEqual([]);
     t.site.footerRefused = false;
-    await t.hourly(at(1));
+    await t.sweep(at(1));
     expect(t.footers).toHaveLength(1);
   });
 
@@ -199,7 +199,7 @@ describe('pinned comments', () => {
 
   it('is left alone when nothing it says changed', async () => {
     const t = await pinned();
-    await t.hourly('2026-12-21T10:00:00.000Z');
+    await t.sweep('2026-12-21T10:00:00.000Z');
     expect(t.site.updates).toBe(0);
   });
 
@@ -257,7 +257,7 @@ describe('the panel says when a background re-check last ran (brief 6.6)', () =>
     const t = await checked();
     const before = await flows.loadPanel(t.ports, '100');
     expect(before.ok && before.panel.recheckedAt).toBeNull();
-    await t.hourly(at(2));
+    await t.sweep(at(2));
     const after = await flows.loadPanel(t.ports, '100');
     expect(after.ok && after.panel.recheckedAt).toBe(at(2));
   });
