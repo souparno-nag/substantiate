@@ -35,6 +35,8 @@ export function makeFlow(o: Parameters<typeof makeFakes>[0] & { legalProject?: s
     legalFails: false,
     now: NOW,
     updateStatus: 200,
+    /** What the Teamwork Graph says; empty means unknown. */
+    graphOwners: [] as string[],
   };
   const details = new Map<string, CheckDoneDetail>();
   const inserted: CheckRecord[] = [];
@@ -113,6 +115,7 @@ export function makeFlow(o: Parameters<typeof makeFakes>[0] & { legalProject?: s
         return { id: '9001', key: 'LEG-1', url: 'https://x.atlassian.net/browse/LEG-1' };
       },
     },
+    graph: { pageOwners: async () => env.graphOwners },
     reverify: async (ids, actor) => {
       log.reverify.push(ids);
       return reverifyClaims(f.deps, ids, env.now, actor);

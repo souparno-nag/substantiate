@@ -3,6 +3,7 @@ import { Queue } from '@forge/events';
 import type Resolver from '@forge/resolver';
 import * as confluence from '../atlassian/confluence';
 import * as jira from '../atlassian/jira';
+import { pageOwnerIds } from '../atlassian/twg';
 import * as bindings from '../data/bindings';
 import * as checks from '../data/checks';
 import * as claims from '../data/claims';
@@ -20,7 +21,7 @@ import type { FlowPorts } from './flows';
 // Byline panel resolvers (brief 7.3, 11.3). The page comes from the invocation context, never from the payload.
 
 /** Also used by the Rovo actions that act on a page's claims. */
-export function portsFor(): FlowPorts {
+export function portsFor(cloudId: string | null = null): FlowPorts {
   const deps = realDeps();
   return {
     now: () => new Date().toISOString(),
@@ -61,6 +62,7 @@ export function portsFor(): FlowPorts {
       searchPicker: jira.searchPicker,
       createLegalIssue: jira.createLegalIssue,
     },
+    graph: { pageOwners: (pageId) => pageOwnerIds(cloudId, pageId) },
     // Jira evidence is read asApp when verifying, whoever clicked (brief 7.4, 24).
     reverify: (ids, actor) => reverifyClaims(deps, ids, new Date().toISOString(), actor),
     enqueueCheck: async (checkId) => {
@@ -69,7 +71,7 @@ export function portsFor(): FlowPorts {
   };
 }
 
-type Ctx = { accountId?: string; extension?: { content?: { id?: string } } };
+type Ctx = { accountId?: string; cloudId?: string; extension?: { content?: { id?: string } } };
 const actorOf = (c: Ctx) => ({ accountId: c.accountId ?? null });
 const pageOf = (c: Ctx): string | null => (c.extension?.content?.id ? String(c.extension.content.id) : null);
 
@@ -95,7 +97,7 @@ export function defineByline(resolver: Resolver): void {
   resolver.define('startCheck', ({ context }) =>
     guarded('startCheck', async () => {
       const page = pageOf(context as Ctx);
-      return page ? flows.startCheck(portsFor(), page, actorOf(context as Ctx)) : { ok: false as const, error: panelCopy.loadFailed };
+      return page ? flows.startCheck(portsFor((context as Ctx).cloudId ?? null), page, actorOf(context as Ctx)) : { ok: false as const, error: panelCopy.loadFailed };
     }),
   );
 

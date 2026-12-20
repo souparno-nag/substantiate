@@ -58,6 +58,8 @@ export interface FlowPorts {
     searchPicker(query: string, projects: string[]): Promise<PickerHit[]>; // asUser
     createLegalIssue(projectKey: string, summary: string, description: unknown, label: string): Promise<LegalIssue>; // asUser
   };
+  /** Teamwork Graph, asUser only. Empty means unknown; it never throws. */
+  graph: { pageOwners(pageId: string): Promise<string[]> };
   /** Re-verify claims: Jira read asApp, no LLM. */
   reverify(claimIds: string[], actor: string | null): Promise<unknown>;
   enqueueCheck(checkId: string): Promise<void>;
@@ -159,6 +161,7 @@ export async function startCheck(ports: FlowPorts, pageId: string, actor: Actor)
   const json = JSON.stringify(stored);
   if (json.length > MAX_FLAT_BYTES) return fail(panelCopy.pageTooLarge);
 
+  const owners = await ports.graph.pageOwners(pageId);
   const checkId = ports.newId();
   await ports.store.insertCheck({
     id: checkId,
@@ -167,7 +170,7 @@ export async function startCheck(ports: FlowPorts, pageId: string, actor: Actor)
     contentVersion: page.version,
     flatJson: json,
     requestedBy: actor.accountId,
-    ownerIds: page.ownerId,
+    ownerIds: owners.join(',') || page.ownerId,
     startedAt: ports.now(),
   });
   await ports.enqueueCheck(checkId);

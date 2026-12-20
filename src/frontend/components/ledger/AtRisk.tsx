@@ -47,7 +47,7 @@ export const AtRisk = () => {
         ),
       },
       { key: 'page', content: r.page.url ? <Link href={r.page.url}>{r.page.title}</Link> : <Text>{r.page.title}</Text> },
-      { key: 'owner', content: r.ownerId ? <User accountId={r.ownerId} /> : <Text>{ledgerCopy.unknownOwner}</Text> },
+      { key: 'owner', content: r.ownerIds.length ? <Stack space="space.050">{r.ownerIds.map((id) => <User key={id} accountId={id} />)}</Stack> : <Text>{ledgerCopy.unknownOwner}</Text> },
       { key: 'changed', content: <Text>{relativeTime(data.now, r.changedAt)}</Text> },
       { key: 'evidence', content: <Text>{r.evidence}</Text> },
     ],

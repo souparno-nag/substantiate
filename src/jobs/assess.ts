@@ -5,6 +5,7 @@ import type { Binding, Bundle, Claim, FlatDoc, JiraItem, LibraryEntry, RegisterE
 import { verify } from '../engine/verify';
 import type { CheckDoneDetail } from '../shared/records';
 import type { Settings } from '../shared/settings';
+import { withTimeout } from '../shared/time';
 import { buildCtx, buildPool, refreshAutoVersionBindings } from './evidence';
 import type { JiraPort, LlmPort, Store } from './ports';
 
@@ -41,17 +42,6 @@ export async function findClaims(
     return { claims: extractClaims(i.flat, { mode: 'ai', today, llm: r.claims, knownSubjects: known }), mode: 'ai', basicReason: null, tokensIn: r.tokensIn, tokensOut: r.tokensOut };
   } catch {
     return basic('llm');
-  }
-}
-
-/** Rejects when `p` takes longer than `ms`, so a slow call leaves time to answer another way. */
-export async function withTimeout<T>(p: Promise<T>, ms?: number): Promise<T> {
-  if (!ms) return p;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([p, new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('timed out')), ms)))]);
-  } finally {
-    clearTimeout(timer);
   }
 }
 

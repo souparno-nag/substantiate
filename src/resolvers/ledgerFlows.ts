@@ -8,6 +8,7 @@ import type { Binding, ClaimType, LibraryEntry, RefKind, Verdict } from '../engi
 import { claimFromRecord, sameBindings } from '../jobs/evidence';
 import { groupOf, verdictMeta } from '../engine/verdict';
 import type { VerdictGroup } from '../engine/verdict';
+import { ownersOf } from '../shared/footer';
 import { buildCard, parseEvidence } from '../shared/panel';
 import type { CardDTO, Visibility } from '../shared/panel';
 import type { ClaimRecord, ClaimState } from '../shared/records';
@@ -75,6 +76,8 @@ export interface AtRiskRow {
   legalIssueKey: string | null;
   page: { id: string; title: string; url: string | null };
   ownerId: string | null;
+  /** Every owner on file for the page's check; `ownerId` is the first. */
+  ownerIds: string[];
   changedAt: string;
   evidence: string;
 }
@@ -117,7 +120,8 @@ export async function atRisk(ports: LedgerPorts): Promise<{ rows: AtRiskRow[]; n
       state: c.state,
       legalIssueKey: c.legalIssueKey,
       page: { id: page.id, title: page.title, url: page.url },
-      ownerId: ownerIds?.split(',')[0] || null,
+      ownerId: ownersOf(ownerIds, null)[0] ?? null,
+      ownerIds: ownersOf(ownerIds, null),
       changedAt,
       evidence: !first ? ledgerCopy.noEvidenceShort : first.hidden ? panelCopy.hiddenEvidence : first.value ? `${first.label}: ${first.value}` : first.label,
     };

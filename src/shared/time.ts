@@ -54,3 +54,14 @@ export function evidenceAsOf(line: { source: string; asOf: string | null }, chec
   if (line.source === 'jira' && line.asOf === checkedAt.slice(0, 10)) return localDate(checkedAt, timeZone);
   return localDate(line.asOf, timeZone);
 }
+
+/** Rejects when `p` takes longer than `ms`, so a slow call leaves time to answer another way. */
+export async function withTimeout<T>(p: Promise<T>, ms?: number): Promise<T> {
+  if (!ms) return p;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([p, new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('timed out')), ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

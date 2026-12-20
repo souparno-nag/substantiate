@@ -1,4 +1,6 @@
 import api from '@forge/api';
+import { describeError } from '../shared/errors';
+import { withTimeout } from '../shared/time';
 
 export interface TwgResult {
   status: number;
@@ -28,3 +30,34 @@ export const echo = () => twg(ECHO_QUERY, undefined, 'substantiate_echo');
 
 export const pageOwners = (cloudId: string, pageId: string) =>
   twg(PAGE_OWNERS_QUERY, { id: `ari:cloud:confluence:${cloudId}:page/${pageId}` }, 'substantiate_pageOwners');
+
+// ---- Page owners for a check (M7) ----
+const USER_ARI = 'ari:cloud:identity::user/';
+/** A check waits this long for the graph at most. */
+export const OWNERS_TIMEOUT_MS = 4_000;
+
+/** Account ids from a pageOwners answer. Anything unexpected, or any error in the answer, gives none: unknown. */
+export function ownerIdsFrom(r: Pick<TwgResult, 'data' | 'errors'>): string[] {
+  if (Array.isArray(r.errors) ? r.errors.length : r.errors) return [];
+  const edges = (r.data as { confluencePageOwners?: { edges?: unknown } } | null)?.confluencePageOwners?.edges;
+  if (!Array.isArray(edges)) return [];
+  const ids = edges
+    .map((e) => (e as { node?: { id?: unknown } } | null)?.node?.id)
+    .filter((id): id is string => typeof id === 'string' && id.startsWith(USER_ARI))
+    .map((id) => id.slice(USER_ARI.length))
+    .filter((id) => /^[\w:-]{1,128}$/.test(id));
+  return Array.from(new Set(ids)).slice(0, 5);
+}
+
+/** The page's owners as the user sees them in the Teamwork Graph. Empty means unknown; it never throws or hangs. */
+export async function pageOwnerIds(cloudId: string | null, pageId: string): Promise<string[]> {
+  if (!cloudId) return [];
+  try {
+    const ids = ownerIdsFrom(await withTimeout(pageOwners(cloudId, pageId), OWNERS_TIMEOUT_MS));
+    console.log('page owners from the graph', pageId, ids.length); // counts only
+    return ids;
+  } catch (e) {
+    console.log('page owners unknown', pageId, describeError(e));
+    return [];
+  }
+}
