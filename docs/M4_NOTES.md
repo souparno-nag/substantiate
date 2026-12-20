@@ -40,3 +40,8 @@ Jira events read the empty one. The fakes have one store, so no test could show 
 sweep that doesn't need the events. The docs give no release stage for multi-app compatibility and don't say how it
 behaves through an installation link, or whether Jira can be read before it is connected: to be tested on a second
 site. At risk "Changed" also showed the last background re-check instead of the verdict change; fixed.
+
+**20 Dec, switch to one installation (dev site).** Uninstalled the Jira installation, deployed 4.13.0, connected
+Jira with `forge install -p jira`. `forge install list` shows one installation id (`7bf6afd2…`) for Confluence
+(required) and Jira. Still to check: the event tripwire (smoke test), the duplicate Rovo tool, and the same through
+a production installation link.
