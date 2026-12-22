@@ -8,8 +8,8 @@ evidence your company already has: releases in Jira, and the certificates, bench
 
 1. **AI finds claims; fixed rules decide.** A language model spots the claims. Published rules ([docs/RULES.md](docs/RULES.md))
    compare each one with the evidence and give one of six results, always with the evidence and its date.
-2. **Evidence has tripwires.** When a release slips or a certificate expires, every page that relies on it is re-checked
-   and the page's owner is told.
+2. **Evidence has tripwires.** When a release slips in Jira, every page that relies on it is re-checked within seconds
+   and the page's owner is told. A five-minute sweep also catches expiries and anything Jira didn't report.
 3. **Legal only sees what's new or risky.** Approved wording goes into a library, tied to its evidence. Approval never
    overrides evidence: if the evidence changes, the claim is flagged again.
 
@@ -63,7 +63,7 @@ Install link, sample data and a 15-minute walkthrough: **[docs/JUDGES.md](docs/J
 ```
 Check claims → read the page → find claims (LLM + patterns) → match evidence → apply the rules → cards
                                                                   ↑
-Five-minute sweep or Run tripwires now → which claims use this evidence? → re-check → footer comment
+Jira change (or the five-minute sweep) → which claims use this evidence? → re-check → footer comment
 ```
 
 The page panel, the Rovo actions and the MCP tools share one engine, `src/engine/`. It is plain TypeScript: no network, no

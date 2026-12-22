@@ -1150,7 +1150,7 @@ You need a Rovo-enabled site where you're an admin (the Codegeist demo site work
 3. **Check claims:** open "Acme Notes launch copy (sample)" → click **Check claims** in the byline (10–20 seconds).
 4. **Expect** 7 claims: 2 Supported, 2 Need attention, 3 Not supported (table in §20.4).
 5. **Try:** Apply wording on "available now"; Pin comment; Change evidence; Send to legal.
-6. **Tripwire:** in Jira, open epic "Smart Export" and change Fix versions from Acme 4.2 to Acme 4.3. Within five minutes (or at once with At risk → Run tripwires now) the launch page gets a footer comment, and "Smart Export is coming in {month}" becomes Contradicted by evidence.
+6. **Tripwire:** in Jira, open epic "Smart Export" and change Fix versions from Acme 4.2 to Acme 4.3. Within seconds (the five-minute sweep and At risk → Run tripwires now are the fallbacks) the launch page gets a footer comment, and "Smart Export is coming in {month}" becomes Contradicted by evidence.
 7. **Legal:** open the created work item (label `substantiate-review`) → Substantiate panel → Approve.
 8. **Rovo:** open Rovo chat → Claims Counsel → "Check: Audit Log is now live for every workspace."
 9. **Your own copy:** paste any marketing copy into a page and Check claims; add evidence under Apps → Substantiate → Evidence.
@@ -1351,6 +1351,7 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 22 Dec | Re-verify drops an automatic binding to a register row that no longer exists and matches the register again; a result changed by deleted evidence is logged with trigger `evidence` and gets no footer comment | After Remove → Load sample, the sweep flipped a claim on another page to No evidence found and posted a comment |
 | 22 Dec | Register dates are read as `DATE_FORMAT(…, '%Y-%m-%d')` text, never as a time | The site showed every register date one day early |
 | 22 Dec | Jira events have not reached the app on the site since 20 Dec; left as is. The five-minute sweep and Run tripwires now carry the tripwire; the video uses Run tripwires now and `docs/JUDGES.md` promises five minutes | Freeze at 15:00 |
+| 22 Dec | Jira event tripwire verified on production: moving TD-7 from Acme 4.2 to 4.3 refreshed the pinned comment within seconds and posted the footer comment "because a linked Jira work item or release changed". Docs now say tripwires are instant on Jira changes; the five-minute sweep is the fallback. Supersedes the earlier 22 Dec row on events | Seen during filming |
 
 ## 25. Sources
 
