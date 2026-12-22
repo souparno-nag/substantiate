@@ -7,13 +7,17 @@ Substantiate is an automated check against evidence on file. It is not legal adv
 
 ## 1. Install
 
-1. Open the [**installation link**](https://developer.atlassian.com/console/install/ca69aca9-9c48-4a7f-9a0f-8de1c1b2e14c?signature=AYABeHaieCElxsCYWxbntnWLpy4AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBA6hTAYU5coIP0SeZtBdmtgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDE9by7QFoYYCUwFL2AIBEIA78AmzTKrT6SIrPOFASwI3YGIl2HRF7tHUb%2BpoVWLOJXDAhw%2FjSpaiBn%2F5TttzNbo%2BknyKm1EH6D%2BJYnAAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgF%2FzNh4l902j9EvVU%2FHSt%2BtAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMjgB3HJ5iwC4g9IO6AgEQgDv9YC7VnQpjzj9z9EojMxVWbIRGG0rcw1w4rLbikICsmYIxz56CkLuQkNQeETFC1eHMEcVPK3me8wP9ZwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAZwyCrO%2FnTRVesS9GOKne20AAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzY7qn%2FlzDIwuC%2FGH8CARCAO66LhDYNcbbBLkTr6XrRjI47t4zfrhYC9J6pNswoG4a7iOi7rGTawU9T%2BkoXZacst2j2xBguymil%2FLjVAgAAAAAMAAAQAAAAAAAAAAAAAAAAAF6bnuQqd%2FrC6xsxOPWxsDD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLTLCo6cM%2FUzUpA0rVLzK0SaaXAsuKoZza%2Bfk3P3ib9a%2FxfJt3yAO29lt%2FrHZIEmQwxckoRWCewn299EfOfsBdy2%2B8%3D&product=confluence&product=jira) and choose your site.
-2. Approve the permissions ([what each one is for](#permissions)). The app installs into **Confluence**.
-3. **Connect Jira.** If the installer offers Jira, select it. Otherwise go to
-   [Atlassian Administration](https://admin.atlassian.com) → Apps → your site → Substantiate, and connect Jira.
+1. Open the [**installation link**](https://developer.atlassian.com/console/install/ca69aca9-9c48-4a7f-9a0f-8de1c1b2e14c?signature=AYABeHaieCElxsCYWxbntnWLpy4AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBA6hTAYU5coIP0SeZtBdmtgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDE9by7QFoYYCUwFL2AIBEIA78AmzTKrT6SIrPOFASwI3YGIl2HRF7tHUb%2BpoVWLOJXDAhw%2FjSpaiBn%2F5TttzNbo%2BknyKm1EH6D%2BJYnAAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgF%2FzNh4l902j9EvVU%2FHSt%2BtAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMjgB3HJ5iwC4g9IO6AgEQgDv9YC7VnQpjzj9z9EojMxVWbIRGG0rcw1w4rLbikICsmYIxz56CkLuQkNQeETFC1eHMEcVPK3me8wP9ZwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAZwyCrO%2FnTRVesS9GOKne20AAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzY7qn%2FlzDIwuC%2FGH8CARCAO66LhDYNcbbBLkTr6XrRjI47t4zfrhYC9J6pNswoG4a7iOi7rGTawU9T%2BkoXZacst2j2xBguymil%2FLjVAgAAAAAMAAAQAAAAAAAAAAAAAAAAAF6bnuQqd%2FrC6xsxOPWxsDD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLTLCo6cM%2FUzUpA0rVLzK0SaaXAsuKoZza%2Bfk3P3ib9a%2FxfJt3yAO29lt%2FrHZIEmQwxckoRWCewn299EfOfsBdy2%2B8%3D&product=confluence&product=jira).
+2. Choose your site. The dialog says "This app will be installed on Confluence".
+3. Under "Select any additional Atlassian apps that you would like to connect this app to", **tick Jira**.
+4. Approve the permissions ([what each one is for](#permissions)). You see "Installation successful" for Confluence and
+   for Jira.
 
-**Why Jira is a separate step:** the app has one installation and one database, and Confluence is its home. Connecting Jira
-to that same installation is what lets Jira tell the app that a release moved (the tripwires), and lets the Rovo agent
+If you skipped the Jira checkbox: [Atlassian Administration](https://admin.atlassian.com) → Apps → your site →
+Substantiate, and connect Jira there.
+
+**Why connect Jira:** the app has one installation and one database, and Confluence is its home. Connecting Jira to that
+same installation lets the sample create releases and epics, lets the app read release evidence, and lets the Rovo agent
 answer from inside Jira.
 
 Tripwires don't wait for Jira to send anything: a sweep every five minutes re-checks every claim that has evidence, and
