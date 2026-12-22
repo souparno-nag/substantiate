@@ -96,7 +96,7 @@ forge deploy
 forge install        # Confluence first, then run it again for Jira
 ```
 
-More: [how the rules work](docs/RULES.md) · [how AI was used to build this](docs/AI_USAGE.md) ·
+More: [privacy](docs/PRIVACY.md) · [how the rules work](docs/RULES.md) · [how AI was used to build this](docs/AI_USAGE.md) ·
 [project brief](docs/PROJECT_BRIEF.md)
 
 ## Licence

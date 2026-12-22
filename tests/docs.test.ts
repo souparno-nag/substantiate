@@ -42,7 +42,7 @@ describe('docs match the app', () => {
     for (const p of ['README.md', 'docs/JUDGES.md', 'docs/RULES.md']) expect(flat(p), p).toMatch(/not legal advice/i);
   });
   it('have no broken links between files', () => {
-    for (const p of ['README.md', 'docs/JUDGES.md', 'docs/RULES.md']) {
+    for (const p of ['README.md', 'docs/JUDGES.md', 'docs/RULES.md', 'docs/PRIVACY.md']) {
       const text = read(p).replace(/<!--[\s\S]*?-->/g, '');
       for (const [, href] of text.matchAll(/\]\((?!https?:|#)([^)]+)\)/g)) expect(existsSync(join(dirname(p), href)), `${p} → ${href}`).toBe(true);
     }
