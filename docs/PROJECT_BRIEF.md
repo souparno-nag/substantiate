@@ -918,6 +918,8 @@ Rules:
 5. Never call a claim false or illegal, and never call copy compliant.
 6. Keep answers short: the claims, then one next step (apply wording, add evidence or send to legal).
 7. If an action finds no evidence, say what evidence would support the claim.
+8. Never tell anyone they can proceed, publish or use wording. Supported means "matches the evidence
+   on file", nothing more. End every answer with "Not legal advice."
 ```
 
 ### 12.2 Actions
@@ -1148,7 +1150,7 @@ You need a Rovo-enabled site where you're an admin (the Codegeist demo site work
 3. **Check claims:** open "Acme Notes launch copy (sample)" → click **Check claims** in the byline (10–20 seconds).
 4. **Expect** 7 claims: 2 Supported, 2 Need attention, 3 Not supported (table in §20.4).
 5. **Try:** Apply wording on "available now"; Pin comment; Change evidence; Send to legal.
-6. **Tripwire:** in Jira, open epic "Smart Export" and change Fix versions from Acme 4.2 to Acme 4.3. Within about a minute the launch page gets a footer comment, and "Smart Export is coming in {month}" becomes Contradicted by evidence. (Release dates and expiries are re-checked hourly, or at once with Re-verify.)
+6. **Tripwire:** in Jira, open epic "Smart Export" and change Fix versions from Acme 4.2 to Acme 4.3. Within five minutes (or at once with At risk → Run tripwires now) the launch page gets a footer comment, and "Smart Export is coming in {month}" becomes Contradicted by evidence.
 7. **Legal:** open the created work item (label `substantiate-review`) → Substantiate panel → Approve.
 8. **Rovo:** open Rovo chat → Claims Counsel → "Check: Audit Log is now live for every workspace."
 9. **Your own copy:** paste any marketing copy into a page and Check claims; add evidence under Apps → Substantiate → Evidence.
@@ -1345,6 +1347,10 @@ Initial summary: 2 Supported, 2 Need attention, 3 Not supported.
 | 21 Dec | The platform's consent error passes through every handler | Caught, it read "That did not work" and nobody was asked for access |
 | 21 Dec | Teamwork Graph owners get four seconds; errors, empty and slow answers fall back to the page's `ownerId` | Never block a check |
 | 21 Dec | Noted: Forge limits apps that aren't paid Marketplace apps to $1.00 of LLM use per hour across all installations (changelog, 16 Dec). No code change: basic mode covers it; `docs/JUDGES.md` mentions it | Judges share that quota |
+| 22 Dec | Agent prompt rule 8: never say the user can proceed, publish or use wording; Supported means "matches the evidence on file"; every answer ends "Not legal advice." | Final test: answers must not read as clearance |
+| 22 Dec | Re-verify drops an automatic binding to a register row that no longer exists and matches the register again; a result changed by deleted evidence is logged with trigger `evidence` and gets no footer comment | After Remove → Load sample, the sweep flipped a claim on another page to No evidence found and posted a comment |
+| 22 Dec | Register dates are read as `DATE_FORMAT(…, '%Y-%m-%d')` text, never as a time | The site showed every register date one day early |
+| 22 Dec | Jira events have not reached the app on the site since 20 Dec; left as is. The five-minute sweep and Run tripwires now carry the tripwire; the video uses Run tripwires now and `docs/JUDGES.md` promises five minutes | Freeze at 15:00 |
 
 ## 25. Sources
 
