@@ -60,13 +60,19 @@ export async function deleteEvidenceById(id: string): Promise<boolean> {
 
 export type StoredEvidenceEntry = RegisterEntry & { confluencePageId: string | null };
 
+/**
+ * DATE columns come back as calendar dates in text. Left to the driver they arrive as a time, which a time zone moved
+ * to the day before on the site (10 Dec showed as 9 Dec).
+ */
+export const EVIDENCE_COLUMNS = "*, DATE_FORMAT(as_of, '%Y-%m-%d') AS as_of_day, DATE_FORMAT(valid_until, '%Y-%m-%d') AS valid_until_day";
+
 export async function listEvidence(): Promise<StoredEvidenceEntry[]> {
-  return (await query<Record<string, unknown>>('SELECT * FROM evidence ORDER BY updated_at DESC LIMIT 500', [])).map(evidenceFromRow);
+  return (await query<Record<string, unknown>>(`SELECT ${EVIDENCE_COLUMNS} FROM evidence ORDER BY updated_at DESC LIMIT 500`, [])).map(evidenceFromRow);
 }
 
 export async function getEvidenceByIds(ids: string[]): Promise<StoredEvidenceEntry[]> {
   if (!ids.length) return [];
-  return (await query<Record<string, unknown>>(`SELECT * FROM evidence WHERE id IN (${placeholders(ids.length)})`, ids)).map(evidenceFromRow);
+  return (await query<Record<string, unknown>>(`SELECT ${EVIDENCE_COLUMNS} FROM evidence WHERE id IN (${placeholders(ids.length)})`, ids)).map(evidenceFromRow);
 }
 
 export async function getEvidence(id: string): Promise<StoredEvidenceEntry | null> {

@@ -203,3 +203,16 @@ describe('only src/data/sql.ts talks to SQL', () => {
     for (const f of walk('src').filter((x) => /\.tsx?$/.test(x) && !x.startsWith('src/data/'))) expect(readFileSync(f, 'utf8'), f).not.toContain('@forge/sql');
   });
 });
+
+describe('register dates are calendar dates', () => {
+  it('are read as YYYY-MM-DD text, so no time zone can move them', async () => {
+    const { evidenceFromRow } = await import('../src/data/mappers');
+    await evidence.listEvidence();
+    await evidence.getEvidenceByIds(['a']);
+    for (const c of calls) expect(c.statement).toContain("DATE_FORMAT(as_of, '%Y-%m-%d') AS as_of_day, DATE_FORMAT(valid_until, '%Y-%m-%d') AS valid_until_day");
+    // What the site's driver gave for 10 Dec and 8 Jul: midnight in a zone ahead of UTC, as a UTC time the day before.
+    const row = { id: 'e', kind: 'certificate', claim_type: 'security', title: 'T', as_of: '2026-12-09T18:30:00.000Z', valid_until: new Date('2027-07-07T18:30:00.000Z'), as_of_day: '2026-12-10', valid_until_day: '2027-07-08' };
+    expect(evidenceFromRow(row)).toMatchObject({ asOf: '2026-12-10', validUntil: '2027-07-08' });
+    expect(evidenceFromRow({ ...row, as_of: null, as_of_day: null, valid_until: null, valid_until_day: null })).toMatchObject({ asOf: null, validUntil: null });
+  });
+});

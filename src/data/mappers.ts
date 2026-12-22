@@ -10,6 +10,9 @@ const s = (v: unknown): string | null => (v === null || v === undefined ? null :
 const n = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 /** DATE columns come back as a string or a Date; the engine wants YYYY-MM-DD. */
+/** A YYYY-MM-DD string as it is, else null: no time zone is ever applied to a calendar date. */
+export const calendarDate = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+
 export function dateOnly(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
@@ -76,8 +79,8 @@ export function evidenceFromRow(r: Row): RegisterEntry & { confluencePageId: str
     valueUnit: s(r.value_unit),
     valueText: s(r.value_text),
     versionTested: s(r.version_tested),
-    asOf: dateOnly(r.as_of),
-    validUntil: dateOnly(r.valid_until),
+    asOf: calendarDate(r.as_of_day) ?? dateOnly(r.as_of),
+    validUntil: calendarDate(r.valid_until_day) ?? dateOnly(r.valid_until),
     flags: (s(r.flags) ?? '').split(',').map((f) => f.trim()).filter(Boolean),
     sourceUrl: s(r.source_url),
     confluencePageId: s(r.confluence_page_id),
