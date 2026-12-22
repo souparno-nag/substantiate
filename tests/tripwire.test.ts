@@ -262,3 +262,16 @@ describe('the panel says when a background re-check last ran (brief 6.6)', () =>
     expect(after.ok && after.panel.recheckedAt).toBe(at(2));
   });
 });
+
+describe('evidence deleted from the register', () => {
+  it('posts no footer comment when the sweep finds a claim whose row is gone', async () => {
+    const { makeTripwire } = await import('./helpers/tripwire-fakes');
+    const t = makeTripwire();
+    await t.checked();
+    t.f.env.register = t.f.env.register.filter((e) => e.id !== 'ev-soc2');
+    await t.sweep('2026-12-20T10:00:00.000Z');
+    await t.sweep('2026-12-20T17:00:00.000Z');
+    expect(t.f.byText('Acme Notes is SOC 2 certified.').verdict).toBe('no_evidence');
+    expect(t.footers).toEqual([]);
+  });
+});

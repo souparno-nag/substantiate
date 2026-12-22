@@ -1,8 +1,9 @@
-import { bundleFromBindings } from '../engine/bind';
+import { bindClaim, bundleFromBindings } from '../engine/bind';
 import type { Pool } from '../engine/bind';
 import { verify } from '../engine/verify';
-import type { Binding } from '../engine/types';
+import type { Binding, RegisterEntry } from '../engine/types';
 import { annotateLines, packEvidence } from '../shared/panel';
+import { NONE_BINDING } from '../shared/records';
 import type { ClaimRecord } from '../shared/records';
 import { buildCtx, buildPool, claimFromRecord, refreshAutoVersionBindings, sameBindings } from './evidence';
 import type { Deps } from './ports';
@@ -58,9 +59,11 @@ export async function reverifyClaims(deps: Deps, claimIds: string[], nowIso: str
   );
 
   const out: Reverified[] = [];
+  const onFile = new Set(register.map((e) => e.id));
   for (const rec of claims) {
     const stored = bindings.get(rec.id) ?? [];
-    const b = refreshAutoVersionBindings(stored, pool.items);
+    const { bindings: current, gone } = replaceMissingEvidence(rec, stored, onFile, register);
+    const b = refreshAutoVersionBindings(current, pool.items);
     if (!sameBindings(stored, b)) await store.replaceBindings(rec.id, b);
     const bundle = bundleFromBindings(b, pool);
     const result = verify(claimFromRecord(rec), bundle, buildCtx(settings, today, versionsFor.get(rec.contentId) ?? [], rec.sentence));
@@ -79,7 +82,7 @@ export async function reverifyClaims(deps: Deps, claimIds: string[], nowIso: str
       });
     }
     if (verdictChanged) {
-      await store.insertEvent({ at: nowIso, kind: 'verdict_changed', claimId: rec.id, contentId: rec.contentId, detail: { claim: rec.claimText, from: rec.verdict, to: result.verdict, trigger }, actor });
+      await store.insertEvent({ at: nowIso, kind: 'verdict_changed', claimId: rec.id, contentId: rec.contentId, detail: { claim: rec.claimText, from: rec.verdict, to: result.verdict, trigger: gone ? 'evidence' : trigger }, actor });
     }
     out.push({
       id: rec.id,
@@ -93,4 +96,22 @@ export async function reverifyClaims(deps: Deps, claimIds: string[], nowIso: str
     });
   }
   return out;
+}
+
+/**
+ * Register rows can be deleted without the claims that used them being told (Remove sample deletes its rows; Load
+ * sample makes new ones with new ids). An automatic binding to a row that is gone is dropped and the register matched
+ * again; a person's pick stays, and finds nothing. `gone` says the result may have changed because evidence was
+ * deleted, not because anything in Jira or a date moved: such a change is logged, but no footer comment announces it.
+ */
+export function replaceMissingEvidence(rec: ClaimRecord, stored: Binding[], onFile: Set<string>, register: RegisterEntry[]): { bindings: Binding[]; gone: boolean } {
+  const missing = (b: Binding) => b.refKind === 'evidence' && b.refId !== NONE_BINDING.refId && !onFile.has(b.refId);
+  if (!stored.some(missing)) return { bindings: stored, gone: false };
+  const kept = stored.filter((b) => !(missing(b) && b.source === 'auto'));
+  if (kept.length === stored.length) return { bindings: stored, gone: true };
+  const have = new Set(kept.map((b) => `${b.refKind}:${b.refId}`));
+  const matched = bindClaim(claimFromRecord(rec), { register })
+    .bindings.filter((b) => b.refKind === 'evidence' && !have.has(`evidence:${b.refId}`))
+    .map((b): Binding => ({ ...b, source: 'auto' }));
+  return { bindings: [...kept, ...matched], gone: true };
 }

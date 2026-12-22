@@ -120,3 +120,41 @@ describe('reverifyClaims (no LLM, Jira read asApp)', () => {
     expect(f.byText(bench.claimText).reason).toContain('the current release is Acme 4.1');
   });
 });
+
+describe('register rows that no longer exist (Remove sample, then Load sample)', () => {
+  const renamed = (f: ReturnType<typeof makeFakes>) => (f.env.register = f.env.register.map((e) => ({ ...e, id: `new-${e.id}` })));
+  const verdicts = (f: ReturnType<typeof makeFakes>) => [...f.claims.values()].map((c) => `${c.claimText} ${c.verdict}`).sort();
+
+  it('binds the new row with the same evidence, so nothing changes', async () => {
+    const f = makeFakes();
+    await runCheck(f.deps, f.addCheck(), NOW);
+    const before = verdicts(f);
+    renamed(f);
+    await reverifyClaims(f.deps, [...f.claims.keys()], NOW, 'app', 'scheduled');
+    expect(verdicts(f)).toEqual(before);
+    expect(f.calls.events.filter((e) => e.kind === 'verdict_changed')).toEqual([]);
+    const soc2 = f.byText('Acme Notes is SOC 2 certified.').id;
+    expect(f.bindings.get(soc2)).toContainEqual({ refKind: 'evidence', refId: 'new-ev-soc2', source: 'auto' });
+    expect(JSON.stringify([...f.bindings.values()])).not.toMatch(/"ev-/);
+  });
+
+  it('a change caused only by deleted evidence is logged as such, not as a tripwire', async () => {
+    const f = makeFakes();
+    await runCheck(f.deps, f.addCheck(), NOW);
+    f.env.register = f.env.register.filter((e) => e.id !== 'ev-soc2');
+    await reverifyClaims(f.deps, [...f.claims.keys()], NOW, 'app', 'scheduled');
+    expect(f.byText('Acme Notes is SOC 2 certified.').verdict).toBe('no_evidence');
+    expect(f.calls.events.filter((e) => e.kind === 'verdict_changed').map((e) => e.detail?.trigger)).toEqual(['evidence']);
+  });
+
+  it('keeps a row a person picked, and still announces nothing', async () => {
+    const f = makeFakes();
+    await runCheck(f.deps, f.addCheck(), NOW);
+    const id = f.byText('Acme Notes is SOC 2 certified.').id;
+    f.bindings.set(id, [{ refKind: 'evidence', refId: 'ev-soc2', source: 'user' }]);
+    renamed(f);
+    await reverifyClaims(f.deps, [id], NOW, 'app', 'scheduled');
+    expect(f.bindings.get(id)).toEqual([{ refKind: 'evidence', refId: 'ev-soc2', source: 'user' }]);
+    expect(f.calls.events.find((e) => e.kind === 'verdict_changed')?.detail?.trigger).toBe('evidence');
+  });
+});
