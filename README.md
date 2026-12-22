@@ -63,7 +63,7 @@ Install link, sample data and a 15-minute walkthrough: **[docs/JUDGES.md](docs/J
 ```
 Check claims → read the page → find claims (LLM + patterns) → match evidence → apply the rules → cards
                                                                   ↑
-Jira event, or the five-minute sweep → which claims use this evidence? → re-check → footer comment
+Five-minute sweep or Run tripwires now → which claims use this evidence? → re-check → footer comment
 ```
 
 The page panel, the Rovo actions and the MCP tools share one engine, `src/engine/`. It is plain TypeScript: no network, no

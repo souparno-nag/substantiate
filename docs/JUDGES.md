@@ -16,8 +16,8 @@ Substantiate is an automated check against evidence on file. It is not legal adv
 to that same installation is what lets Jira tell the app that a release moved (the tripwires), and lets the Rovo agent
 answer from inside Jira.
 
-**If Jira isn't connected,** its events don't reach the app. A sweep every five minutes re-checks every claim that has
-evidence, so date changes and expiries are still caught, only later. The sample needs Jira, so connect it before step 2.
+Tripwires don't wait for Jira to send anything: a sweep every five minutes re-checks every claim that has evidence, and
+**Run tripwires now** does it at once. The sample needs Jira, so connect it before step 2.
 
 ## 2. Load the sample
 
@@ -51,11 +51,11 @@ none is listed: Jira → Projects → Create project → Software development �
 ## 4. Trip a tripwire
 
 1. In Jira, open the epic **Smart Export** and change **Fix versions** from Acme 4.2 to **Acme 4.3**.
-2. Go back to the launch page after about a minute (five at most). "Smart Export is coming in {month}" is now **Contradicted
-   by evidence**, and a footer comment mentions the page's owner.
+2. Within five minutes the launch page is re-checked: "Smart Export is coming in {month}" becomes **Contradicted by
+   evidence**, and a footer comment mentions the page's owner. To re-check at once instead: Apps → Substantiate →
+   **At risk** → **Run tripwires now**.
 
-A page gets at most one such comment in six hours; later changes are saved up for the next one. To re-check at once:
-Substantiate → At risk → **Run tripwires now**.
+A page gets at most one such comment in six hours; later changes are saved up for the next one.
 
 ## 5. Send a claim to legal
 
@@ -128,4 +128,4 @@ items by name.
 | "Creating versions needs the Administer project permission" | Choose a project you administer, or create Acme 4.1 (released), 4.2 and 4.3 by hand and load again; existing versions are reused |
 | No projects in the list | Create a company-managed software project (step 2) |
 | "Basic check" in the panel | An AI limit was reached. Results still work, but unusual wording may be missed |
-| No footer comment after five minutes | The page may have had one in the last six hours. The result in the panel is still up to date |
+| No footer comment after five minutes | Click Run tripwires now. If the page had a comment in the last six hours, the next one waits; the panel is up to date either way |
