@@ -126,6 +126,12 @@ export async function pollCheck(ports: FlowPorts, checkId: string): Promise<{ st
   return { status: lost ? 'failed' : c.status, mode: c.mode, error: lost ? panelCopy.failedBody : c.error };
 }
 
+/** What the panel polls: `ok` like every other resolver answer, so the frontend reads the status at all. */
+export async function checkStatus(ports: FlowPorts, checkId: string): Promise<Result<{ status: CheckRecord['status']; mode: 'ai' | 'basic' | null; error: string | null }>> {
+  const c = await pollCheck(ports, checkId);
+  return c ? { ok: true, ...c } : fail(panelCopy.notFound);
+}
+
 // ---------------------------------------------------------------------------
 // starting a check (brief 7.3 flow 1; cache rule 10.7)
 // ---------------------------------------------------------------------------

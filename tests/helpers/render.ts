@@ -16,6 +16,8 @@ let current: { resolvers: Record<string, unknown>; doc: ForgeNode | null; live: 
 
 /** The resolvers the last render has called, in order. */
 export const invoked = (): string[] => [...current.invoked];
+/** The document the last render or event produced. */
+export const lastDoc = (): ForgeNode => current.doc!;
 
 function installBridge(): void {
   const g = globalThis as { __bridge?: unknown; self?: unknown; window?: unknown };
@@ -31,7 +33,9 @@ function installBridge(): void {
       if (command === 'getContext') return { environmentType: 'DEVELOPMENT', ...current.context };
       if (command === 'invoke') {
         current.invoked.push(data.functionKey!);
-        return current.resolvers[data.functionKey!];
+        const r = current.resolvers[data.functionKey!];
+        // A function answers each call afresh (a status that changes between polls).
+        return typeof r === 'function' ? (r as (payload: unknown) => unknown)((data as { payload?: unknown }).payload) : r;
       }
       return undefined;
     },

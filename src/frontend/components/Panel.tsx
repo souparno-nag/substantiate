@@ -4,7 +4,7 @@ import { Button, Heading, Icon, Inline, SectionMessage, Spinner, Stack, Text } f
 import { extractionCopy, groupLabels, panelCopy, verdictLabels, verdictMeanings } from '../../copy/strings';
 import { VERDICTS } from '../../engine/types';
 import type { PanelDTO, CardDTO } from '../../shared/panel';
-import { shortClaim } from '../../shared/panel';
+import { POLL_MAX_FAILURES, POLL_MAX_MS, pollDelay, shortClaim } from '../../shared/panel';
 import { relativeTime } from '../../shared/time';
 import { call } from '../api';
 import { ChangeEvidence } from './ChangeEvidence';
@@ -12,8 +12,6 @@ import { ClaimCard } from './ClaimCard';
 import type { CardActions } from './ClaimCard';
 import { groupGlyph } from './glyphs';
 
-const POLL_MS = 1500;
-const POLL_MAX_MS = 90_000;
 
 type Notice = { kind: 'success' | 'error'; text: string } | null;
 type Phase = 'loading' | 'ready' | 'checking' | 'failed' | 'timeout' | 'error';
@@ -60,12 +58,16 @@ export const Panel = () => {
     rovo.isEnabled().then(setRovoOn).catch(() => setRovoOn(false));
   }, [load, beginPolling]);
 
-  // polling: every 1.5 s, at most 90 s (brief 7.3)
+  // polling: one call at a time, 1.5 s apart, slower when it takes long or fails; at most 90 s (brief 7.3)
   useEffect(() => {
     if (phase !== 'checking') return;
-    const timer = setInterval(async () => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+    let failures = 0;
+    const tick = async () => {
       const p = polling.current;
-      if (!p) return;
+      if (stopped || !p) return;
       const waited = Date.now() - p.startedAt;
       setElapsed(waited);
       if (waited > POLL_MAX_MS) {
@@ -74,18 +76,33 @@ export const Panel = () => {
         return;
       }
       const s = await call<{ status: string }>('getCheck', { checkId: p.checkId });
-      if (!s.ok || !polling.current) return;
-      if (s.status === 'queued' || s.status === 'running') setCheckStatus(s.status);
-      else if (s.status === 'done') {
+      if (stopped || polling.current !== p) return;
+      if (!s.ok) {
+        if (++failures >= POLL_MAX_FAILURES) {
+          polling.current = null;
+          setPhase('failed');
+          return;
+        }
+      } else if (s.status === 'done') {
         polling.current = null;
         await load();
         setPhase('ready');
+        return;
+      } else if (s.status === 'queued' || s.status === 'running') {
+        failures = 0;
+        setCheckStatus(s.status);
       } else {
         polling.current = null;
         setPhase('failed');
+        return;
       }
-    }, POLL_MS);
-    return () => clearInterval(timer);
+      timer = setTimeout(tick, pollDelay(++attempt, failures));
+    };
+    timer = setTimeout(tick, pollDelay(0));
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [phase, load]);
 
   const start = async () => {

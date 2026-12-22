@@ -101,7 +101,7 @@ export function defineByline(resolver: Resolver): void {
     }),
   );
 
-  resolver.define('getCheck', ({ payload }) => guarded('getCheck', async () => flows.pollCheck(portsFor(), String((payload as { checkId?: string })?.checkId ?? ''))));
+  resolver.define('getCheck', ({ payload }) => guarded('getCheck', async () => flows.checkStatus(portsFor(), String((payload as { checkId?: string })?.checkId ?? ''))));
 
   resolver.define('reverify', ({ context }) =>
     guarded('reverify', async () => {

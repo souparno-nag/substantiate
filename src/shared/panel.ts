@@ -233,3 +233,21 @@ export function shortClaim(text: string, max = 60): string {
 export const STUCK_MS = 10 * 60 * 1000;
 export const checkInFlight = (c: Pick<CheckRecord, 'status' | 'startedAt'> | null, nowIso: string): boolean =>
   !!c && (c.status === 'queued' || c.status === 'running') && Date.parse(nowIso) - Date.parse(c.startedAt) < STUCK_MS;
+
+// ---------- polling a running check (brief 7.3: every 1.5 s, at most 90 s) ----------
+export const POLL_MS = 1500;
+export const POLL_MAX_MS = 90_000;
+const POLL_SLOW_AFTER = 10; // about 15 s at the base rate
+const POLL_CAP_MS = 5000;
+const POLL_ERROR_CAP_MS = 10_000;
+
+/**
+ * How long to wait before poll number `attempt` (0-based). Never under 1.5 s; slower once a check takes long, and
+ * slower again after failed calls, so a stuck check can't use up the resolver rate limit.
+ */
+export function pollDelay(attempt: number, failures = 0): number {
+  const slow = attempt < POLL_SLOW_AFTER ? POLL_MS : Math.min(POLL_MS * 1.5 ** (attempt - POLL_SLOW_AFTER + 1), POLL_CAP_MS);
+  return failures > 0 ? Math.max(slow, Math.min(POLL_MS * 2 ** failures, POLL_ERROR_CAP_MS)) : Math.round(slow);
+}
+/** Failed calls in a row before the panel stops and says the check didn't finish. */
+export const POLL_MAX_FAILURES = 4;
